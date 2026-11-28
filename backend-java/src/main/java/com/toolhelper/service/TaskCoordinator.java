@@ -85,7 +85,7 @@ public class TaskCoordinator {
     }
 
     public synchronized TaskRecord claim(String pluginId, String operation, String key, String fingerprint, boolean sensitive) throws IOException {
-        if (!Set.of("electerm", "dbx").contains(pluginId)) throw new IllegalArgumentException("未知插件标识");
+        if (!Set.of("electerm", "dbx", "nodered").contains(pluginId)) throw new IllegalArgumentException("未知插件标识");
         if (active != null) throw new ApiException(409, "PLUGIN_BUSY", "插件正在执行任务 " + active, true);
         prune();
         if (tasks.size() >= properties.maxTaskRecords()) throw new ApiException(503, "TASK_HISTORY_FULL", "任务记录已达上限，请在保留期结束后重试");

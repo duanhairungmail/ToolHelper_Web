@@ -1,0 +1,5 @@
+/* 仅在消息桥真实就绪后收起重复页头；画布/属性/侧栏保留官方布局。 */
+.toolhelper-integrated #red-ui-header { display: none; }
+.toolhelper-integrated #red-ui-main-container { top: 0; }
+:root { --red-ui-primary-background: #fff; --red-ui-primary-text-color: #25354b; }
+body { font-family: "Segoe UI", "Microsoft YaHei", sans-serif; }

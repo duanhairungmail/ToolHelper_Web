@@ -15,6 +15,7 @@ import PingTool from './PingTool.vue'
 import CronTool from './CronTool.vue'
 import SqlTool from './SqlTool.vue'
 import AesTool from './AesTool.vue'
+import NodeRedTool from './NodeRedTool.vue'
 import { useLogDrawer } from '@/composables/useLogDrawer'
 import { useAppStore } from '@/stores/app'
 
@@ -23,7 +24,7 @@ const store = useAppStore()
 const { expanded, lines, append, clear } = useLogDrawer(['[10:24:18] 页面已就绪'])
 const rawExpanded = ref(false)
 
-const hasLog = computed(() => ['remote', 'database', 'api', 'nodered'].includes(props.toolId))
+const hasLog = computed(() => ['remote', 'database', 'api'].includes(props.toolId))
 
 function runAction(message) {
   append(message)
@@ -57,6 +58,7 @@ function runAction(message) {
     <SqlTool v-else-if="toolId === 'sql'" />
 
     <AesTool v-else-if="toolId === 'aes'" />
+    <NodeRedTool v-else-if="toolId === 'nodered'" />
 
     <template v-else>
       <BasePanel :title="toolId === 'nodered' ? 'Node-RED 便携运行时' : toolId === 'api' ? '连接与认证' : '功能控制台'"><div class="form-grid"><label class="field"><span>目标地址</span><input class="input" placeholder="输入目标地址"></label><label class="field"><span>端口</span><input class="input" value="8080"></label></div><div class="button-row top-gap"><button class="btn btn-primary" @click="runAction('执行')">执行</button><button class="btn btn-secondary">刷新</button></div></BasePanel><BasePanel title="结果详情"><div class="empty-state">尚未执行操作，结果将在这里显示。</div></BasePanel><LogDrawer v-if="hasLog" v-model:expanded="expanded" :lines="lines" @clear="clear" /></template>

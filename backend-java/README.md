@@ -836,3 +836,57 @@ POST/DELETE 失败时不自动重放；刷新后页面只查询活动任务，�
 测试未直接修改 VM 配置/程序/数据库，模拟测量由监测服务原有流程保存。测试会话和临时 18085 Java/21883 Broker 已停止，原 18081 Java/5173 Vite 保留。请重启常用 Java 后端以加载新增能力；最终包为 backend-java/target/toolhelper-local-service-0.1.0.jar，前端静态资源已打入其中。
 
 日志：.runtime/meter-frontend-tests-final.log、meter-build-final.log、meter-package.log、meter-integration.log、meter-package-final.log。详细实施与协议限制见 D:/DevlopProject/Knowledge_Base/ToolHelper_Web_Base/模拟电表-后端实施方案.md。
+
+## 17. 阶段15：Node-RED 可视化编排
+
+Java新增 `nodered/NodeRedStore`、`nodered/NodeRedProcess`、`service/NodeRedService` 和 `controller/NodeRedController`。独立宿主及官方编辑器扩展在项目 `runtime-nodered/`；仅为共享 `TaskCoordinator` 增加 `nodered` 任务归属，未改变electerm/DBX的公开接口。
+
+### 启动与组件准备
+
+首版Windows x64，Java21。独立组件由本项目构建，最终使用者不需要全局Node/npm。开发者在项目根目录执行 `pwsh -File runtime-nodered/build-runtime.ps1`（PowerShell 7），或接收已经验收的完整ZIP及release.json，放入 `.runtime/nodered-artifacts/`。构建、许可证和来源详见 `../runtime-nodered/README.md`。
+
+Java默认读取 `${toolhelper.nodered.artifact-root:.runtime/nodered-artifacts}`。这是**本地适配组件目录**，尚无远程发布地址；检查更新比较本地release.json，不查询npm的latest，也不复用旧包。缺少产物返回 `NODERED_BUILD_REQUIRED`，原安装不变。构建端npm/PowerShell网络配置与Java外挂下载代理分开。
+
+升级后重启Java，进入 `/tools/nodered`，点击初始化/打开工作台；已有流程启动前确认。已有健康实例只签发编辑器会话。程序在 `<dataRoot>/plugins/nodered/current/`，实际流程在 `<dataRoot>/nodered/user-data/`。数据根继续沿用项目配置，默认 `.runtime/local-data`。
+
+### 接口
+
+全部地址以 `/api/v1/nodered` 为前缀，响应采用现有 `{requestId,data}` / `{requestId,error}`，沿用本机会话、Host/Origin和JSON体积限制。
+
+| 方法 | 地址 | 行为 |
+| --- | --- | --- |
+| GET | `/status` | 安装、版本、engine、instanceId、端口、hasFlows、实际目录和活动任务 |
+| POST | `/prepare` | 校验安装、启动及实例握手；已有流程需confirmed |
+| POST | `/editor-session` | `{parentOrigin}`换单次编辑器票据；不写任务文件 |
+| GET | `/update-check` | 比较本项目本地适配组件，返回source=PROJECT_ARTIFACT |
+| POST | `/stop` | confirmed及expectedInstanceId校验后停止受管实例 |
+| POST | `/update` | 已停止、confirmed、expectedRevision及expectedBuildId匹配后快照与切换 |
+| POST | `/remove-environment` | 已停止、confirmed、expectedRevision匹配后移除已识别程序，保留数据 |
+| POST | `/open-directory` | 打开固定user-data目录，不接受任意路径 |
+| GET | `/logs` | 最多200条内存生命周期日志；当前实现为有界全量读取 |
+| GET | `/tasks/{id}` | 读取本工具任务；拒绝其他插件任务 |
+| POST | `/http-credentials` | `{confirmed:true}`显式查看独立HTTP In调用密钥 |
+
+生命周期操作体为 `{port,confirmed,expectedRevision,expectedBuildId,expectedInstanceId}`，不适用字段可省略。port为下次启动的1024–65535端口，null则自动分配。生命周期任务必须提供 `Idempotency-Key`；相同键与参数返回原任务，不重放。部署、导入、导出及Debug由编辑器桥接触发原生动作，Java不代理任意Admin请求。
+
+### 生命周期、认证及数据保护
+
+运行环境内含固定Node.js 22.23.5、Node-RED 5.0.10、Express 4.22.3、串口节点2.0.3及Modbus节点5.62.1。Java验证ZIP大小、SHA-256、安全路径、布局和安装清单；启动固定node.exe和server.cjs，秘密经stdin传递。健康状态必须同时匹配受管进程、启动时间、执行文件、PID、实例ID及端口；本机控制HTTP固定HTTP/1.1和直连。
+
+宿主显式监听127.0.0.1。一次性票据30秒，独立编辑器会话30分钟，HTML/Admin/WebSocket均有认证，WebSocket到期断开；Java token不进入iframe。官方编辑器消费入口token并清理URL，短期编辑器token可能留在其本地认证存储，到期及宿主重启失效。Origin/source/实例/结构校验限制消息桥，部署只有真实原生deploy事件才报告成功；409、断线或超时不自动重放。
+
+HTTP In挂在 `/http`，需独立 `X-ToolHelper-Flow-Key`。自建TCP/UDP/WebSocket监听不受此HTTP密钥保护，应由流程作者配置。Function/Exec/文件节点使用进程账户权限，不构成不可信代码沙箱。关闭在线palette安装、更新、上传及Function外部模块自动安装；新依赖需另行确认。
+
+稳定credentialSecret与HTTP调用密钥保存在 `nodered/managed/secrets.json`，不随更新重建；发现已有flows_cred但密钥丢失则拒绝启动。更新与移除前完整快照含user-data（包括点文件）、managed及安装版本。候选组件不运行，因此不会在切换时改写真实流程；更新后保持停止。未知安装文件、快照超限、摘要/布局失败均阻止变更。事务恢复异常保留journal与备份并阻断后续修改，不自动覆盖后来编辑的数据。
+
+普通JSON导出不是完整凭据备份。完整恢复须同时保留user-data及managed密钥，并人工核对对应程序版本和快照；本阶段没有自动覆盖数据的恢复按钮。
+
+页面刷新/关闭不停止引擎，Java正常关闭调用 `RED.stop()`，期限内未完成会报告并处理受管进程树。Java被强制结束或断电后可能留下进程；Windows JDK无法读取arguments时，重启后的Java不凭PID/同名node.exe认领，显示OWNERSHIP_UNKNOWN并阻止启动/替换/误杀。人工核对process.json的PID、启动时间与路径，停止确认为本工具的残留实例后再刷新。
+
+### 验收与限制（2026-11-29）
+
+前端114项通过、生产构建通过。Java全量 `test package` 汇总226项、0失败、0错误、11项条件跳过（含1项需显式开启的真实Node-RED产物测试）；该真实产物测试另行显式运行通过。独立Node宿主与认证测试4项通过，覆盖真实HTTP、MQTT 3.1.1/QoS0及Modbus TCP寄存器4242收发、Admin revision冲突和正常停止。真实Java管理集成另验证更新/完整快照/运行中更新拒绝/移除/重装及数据与secret保留。
+
+浏览器18088隔离页面验证官方节点面板与画布、导入待部署、部署校验提示与确认、真实成功事件、Debug输出phase15-ok、有效JSON导出、刷新重连和页面停止。受浏览器工具嵌入页鼠标定位限制，导入确认使用原生键盘；画布拖线、鼠标放置和实际文件下载未全部逐项验收。
+
+串口仅完成原生绑定加载和节点注册，尚无真实串口硬件收发证据；MQTT/Modbus为回环报文夹具，未连接生产设备。30分钟浏览器会话自然到期、崩溃故障注入及正式远程组件分发仍待后续验证。隔离数据在 `.runtime/nodered-acceptance`，不与正常18081服务数据混用。最终JAR已包含最新Vue静态资源。

@@ -2,9 +2,9 @@
 
 调试工具助手 Web 版，将远程连接、数据库连接、接口验证、设备调试及运维工具集中到统一工作台。
 
-项目基于 Vue 3 和 Vite，采用 Composition API、Vue Router 和组件化布局。已搭建 13 个工具入口；阶段 1 接入 Java 本机服务与 electerm，阶段 2 接入 DBX 插件管理及 MySQL/PostgreSQL 带参连接，阶段 3 接入极早期接口验证、设备与 MQTT 信息、自动检测和表格导出，阶段 4 接入设备 MAC 查询与台账管理，阶段 5 接入 Druid 监控暴露与访问控制检测，阶段 6 接入 KylinOS SSH 运维策略与计划执行，阶段 7 接入二维码密钥激活与激活信息导出，阶段 8 接入本机串口调试，阶段 9 接入两种极早期 Modbus RTU 协议的模拟验收实现。
+项目基于 Vue 3 和 Vite，采用 Composition API、Vue Router 和组件化布局。已有 14 个工具入口，具体范围与验收限制见下表。阶段15接入独立构建的 Node-RED 引擎、官方编辑器和 Java 本机生命周期管理。
 
-> 已实现工具的具体范围与验收限制见下表。数据库功能已使用隔离 MySQL/PostgreSQL 实例验证；接口验证已使用获授权的局域网目标实测登录、13 个 GET、设备/MQTT 查询及六类表格导出；MAC 查询已核对两个授权目标的 IP/MAC。Druid 按历史未授权漏洞复测，授权目标的 13 个端点均被业务平台登录拦截，结论为“本次未复现：全部检查端点的匿名访问已拦截”。外挂连接的实际认证和会话结果在外挂中查看；远程四协议真实服务验收仍待完成。Node-RED、AES 仍为原型，AES 页面尚未实现真正的 AES 加解密。
+> 已实现工具的具体范围与验收限制见下表。数据库功能已使用隔离 MySQL/PostgreSQL 实例验证；接口验证已使用获授权的局域网目标实测登录、13 个 GET、设备/MQTT 查询及六类表格导出；MAC 查询已核对两个授权目标的 IP/MAC。Druid 按历史未授权漏洞复测，授权目标的 13 个端点均被业务平台登录拦截，结论为“本次未复现：全部检查端点的匿名访问已拦截”。外挂连接的实际认证和会话结果在外挂中查看；远程四协议真实服务验收仍待完成。Node-RED 已通过本机隔离流程验收，真实串口设备仍待验证。
 
 当前外挂功能仅支持 **Windows x64 当前登录用户的桌面会话**。Java、浏览器和外挂必须位于同一台电脑；将 Java 部署到远端服务器不能打开浏览器所在电脑的外挂。运行、接口及验收说明见 [Java 本机服务文档](backend-java/README.md)。
 
@@ -24,7 +24,7 @@
 | 任务与存储 | 单任务互斥、JSON 元数据、切换记录；不依赖数据库 |
 | 依赖管理 | npm，使用 `package-lock.json` 锁定依赖 |
 
-项目当前没有引入 UI 组件库或额外的业务运行时依赖。
+前端未引入 UI 组件库。Node-RED 的独立 Node.js 宿主及依赖位于 `runtime-nodered/`，与 Vue 的依赖分开维护。
 
 ## 工具入口与实现状态
 
@@ -37,7 +37,7 @@
 | 极早期接口验证 | `/tools/api` | Java 登录、固定接口串行验证、全量设备ID/MQTT主题查询、Cron自动检测、清空日志、当前表格xlsx/docx导出；不建立MQTT订阅连接 |
 | 极早期Modbus协议模拟 | `/tools/early-modbus-mqtt` | Java 连接 MQTT 3.1.1 TCP Broker，多网关独立订阅 RTU 查询，按绑定设备应答 FC 01/03/04；操作说明见 backend-java/README.md |
 | 获取设备 MAC 地址 | `/tools/mac` | Java 查询 Windows 本机 IPv4 邻居映射；JSON 台账编辑/保存、单行/批量通信、取消、复制、选择行列导出 xlsx/docx |
-| Node-RED 可视化编排 | `/tools/nodered` | 通用控制台及日志占位；未接入 Node-RED 运行时或编辑器 |
+| Node-RED 可视化编排 | `/tools/nodered` | 独立 Node.js/Node-RED 环境、官方画布、原生导入/导出/部署/Debug、Java启停与更新快照；Windows x64，真实串口待验收 |
 | Druid 漏洞检测 | `/tools/druid` | Java 固定13项只读规则、显式批量/取消、脱敏证据、可选单组Druid凭据验证、按目标/列导出xlsx/docx；不覆盖全部CVE |
 | KylinOS 运维策略 | `/tools/kylin` | Java SSH/SFTP、主机指纹、七项策略检测、变更预览/确认/备份/恢复；用户提供补丁的扫描/上传安装/验证、微信扫码密钥激活与xlsx导出，真实写入验收待完成 |
 | 基本串口调试 | `/tools/serial` | Java 本机串口枚举、参数与流控、文本/HEX收发、校验、定时发送和有界内存报文；真实设备未验收 |
@@ -45,7 +45,7 @@
 | 群 Ping | `/tools/ping` | Vue 目标解析与任务进度页；Java 本机服务解析 IPv4/CIDR/末段范围、调用系统 Ping、取消任务并导出 CSV/XLSX；无 ICMP 回复只标“无响应”，不等同于离线 |
 | Cron 表达式 | `/tools/cron` | Java 校验与生成：Spring六段/五段兼容子集、模板、字段解释、IANA时区与夏令时、未来执行时间分页预览及复制；只计算，不创建调度任务 |
 | SQL 语句生成与格式化 | `/tools/sql` | Java MySQL/PostgreSQL 五类结构化生成、受限保真格式化、UTF-8导入/复制/.sql下载；不连接或执行数据库 |
-| AES 加密/解密 | `/tools/aes` | 参数与输入输出表单；“加密”处理使用 Base64 编码表达式，未实现 AES 或解密 |
+| AES 加密/解密 | `/tools/aes` | Java AES CBC/ECB/CTR/GCM加解密、编码与密钥校验、结果复制/下载、显式旧ToolHelper解密兼容 |
 
 ## 环境要求
 
@@ -88,6 +88,18 @@ mvn -f backend-java/pom.xml spring-boot:run
 外挂版本检查及下载默认跟随本机系统代理规则：有适用的 HTTP 代理时使用代理，没有适用代理时直连，不要求用户安装代理软件。控制台和服务日志中的 `mode=HTTP_PROXY` / `mode=DIRECT` 表示实际选择的路由；代理软件自身的规则由该软件处理。配置与限制见 [下载网络策略](backend-java/README.md#下载网络策略)。
 
 已有本地项目时，直接在项目根目录执行 `npm ci` 和 `npm run dev`。有意调整依赖后，应同步提交更新后的 `package.json` 与 `package-lock.json`。
+
+### 阶段15：Node-RED 可视化编排
+
+重启 Java 后打开 `/tools/nodered`，点击“初始化并打开工作台”。本机已准备独立组件时，Java会完成校验、安装、启动和编辑器接入；已有环境则显示“打开工作台”。用户无需另装 Node.js/npm 或设置第二套编辑器密码。首次安装若提示 `NODERED_BUILD_REQUIRED`，开发者先按 [独立组件构建说明](runtime-nodered/README.md) 准备本项目产物。
+
+主界面保留官方节点栏、画布和侧栏，上方提供导入、导出、Debug及三种原生部署范围。导入后先检查节点，再部署；原生“导入到当前流程”可能需要点击画布放置节点。部署成功表示引擎接受流程，设备连接结果在节点状态及 Debug 中查看。
+
+“设置”中管理引擎启停、版本、本地适配组件更新、数据目录和日志。更新需先停止，保存完整快照后切换程序，并保持停止；移除环境保留流程与凭据。刷新、切换页面或关闭浏览器不停止已部署流程；正常关闭 Java 会尝试正常停机。编辑器会话过期后可重新连接，不自动重放部署。
+
+程序默认在 `.runtime/local-data/plugins/nodered/current/`，数据在 `.runtime/local-data/nodered/user-data/`，密钥和完整快照分别在其同级 `managed/`、`snapshots/`。普通 JSON 导出不包含完整凭据备份。HTTP In 仅监听回环地址，调用 `/http/...` 时需携带独立 `X-ToolHelper-Flow-Key`，可在高级设置查看。Function、Exec等节点使用本机进程权限，仅运行可信流程。
+
+目前使用项目内 `.runtime/nodered-artifacts/release.json` 与对应ZIP，检查更新只比较本地已提供的适配产物；远程分发渠道尚未发布。独立宿主、版本清单、构建与验收说明见 [runtime-nodered/README.md](runtime-nodered/README.md)。
 
 ### 阶段12：SQL 语句生成与格式化
 
