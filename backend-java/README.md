@@ -76,6 +76,22 @@ CRC 错误、非法长度、未知从站及带 Retain 标记的历史查询重�
 
 固定向量、参数、HTTP 保护和实际 EMQX 隔离测试见 `src/test/java/com/toolhelper/mqttmodbus/`。普通 `mvn test` 不自动连接外部 Broker；真实 MQTT 集成测试需显式指定隔离地址，例如 `mvn '-Dmqtt.test.broker=tcp://127.0.0.1:21883' '-Dtest=EarlyModbusCodecTest,MqttModbusHttpTest,MqttModbusIntegrationTest' test`。不要使用生产主题执行该测试。
 
+## I/O 模块 MQTT 模拟（2026-11-29）
+
+正式入口为 /tools/meter-io-mqtt 的 I/O 页签。兼容 JY-DAM0404 和已核对的旧监测程序，固定地址 254/FE、profile=firesys-io-legacy-v1；模拟器订阅 firetopic/__alarmSendTopicKey/down，发布 firetopic/__alarmSendTopicKey/up。一条 MQTT payload 是一帧带 CRC 的 RTU 二进制，收到请求才应答，不主动定时上报。
+
+- FC01 读取四路输出、FC02 读取四路输入，子区间从返回 bit0 重新打包；DI/DO 独立。
+- FC05 绝对设置单路输出并回显，FC0F 原子设置多路输出；重复设置不提升版本，FC0F 数量以外填充位忽略。
+- 网页开关和输出编辑先修改草稿，点击“应用当前网关数据”后更新运行值。MQTT 控制、查询和 HTTP 应用共用串行队列，HTTP 在执行时检查 expectedVersion。外部控制先发生时，旧草稿提交返回409，保留草稿，可显式加载运行值。
+- 每个 I/O 会话只允许一模块，不能混合电表/极早期设备；同 Broker 固定主题独占。主题、FE、标识及四布尔状态由后端验证，不接受字符串或数字强制转换。
+- 沿用会话、事件、心跳、停止和资源上限。停止/失败取消排队配置等待；发布失败保留已提交输出并进入 FAILED，不重放控制。
+
+操作顺序：添加空网关 → 切换 I/O → 绑定网关 → 填写 Broker/认证 → 连接 I/O 网关 → 编辑 IN/OUT → 应用。固定主题无需手填。旧监测软件的四路状态读取 OUT，单独修改 IN 只改变 FC02 应答。
+
+验证：前端121项通过；Java完整回归235项（232通过/3项可选跳过），含隔离 Broker 的 I/O、电表、极早期集成。最后协议长度校验修正后，I/O及HTTP定向10项再次通过。正式浏览器验证绑定、连接、草稿应用到v2和停止，无控制台错误。
+
+目标虚拟机192.168.31.126只读核对了实际 MQTT/alarmio 配置和关键 class 哈希，实际 down 收到 FE010000000429C6；短时模拟返回 FE010109A19A 两次后，实际 GET /index/getIOLastStatusData 返回 ioStatus_0..3=1,0,0,1。已停止临时模拟会话。尚未通过监测页面按钮触发实际 FC05；该写控制与FC0F已由隔离 Broker 验证，不能替代目标页面控制验收。实施方案及详细记录位于知识库的“模拟IO模块-后端实施方案.md”和“模拟IO模块-后端实现与验收记录.md”。
+
 ## 极早期 Modbus 调试
 
 页面路径为 `/tools/modbus`，接口位于 `/api/v1/modbus`。串口参数默认 9600、8/N/1；打开串口本身不会发送设备请求。扫描、单台读取和轮询使用用户确认过的厂家映射及有界超时；普通读取最多重试两次，南瑞复位需要明确确认且不自动重试。停止轮询会阻止下一台设备请求，当前单台读取正常完成后停止。

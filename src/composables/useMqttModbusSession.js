@@ -1,10 +1,11 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { meterPayload, METER_DOWN, METER_UP } from '../utils/simulatedMeter.js'
+import { ioPayload, IO_PROFILE, IO_DOWN, IO_UP } from '../utils/simulatedIo.js'
 import { mqttModbusApi } from '../api/mqttModbus.js'
 
 export function useMqttModbusSession(editor, api = mqttModbusApi) {
   const sessions = editor.runtimeSessions, busy = ref(false), error = ref(''), ready = ref(false)
-  const username = ref(''), password = ref(''), meterSupported = ref(false)
+  const username = ref(''), password = ref(''), meterSupported = ref(false), ioSupported = ref(false)
   let capabilitiesLoaded = false
   watch(editor.selectedGatewayKey, () => { username.value = ''; password.value = '' }, { flush: 'sync' })
   const cursors = new Map()
@@ -20,7 +21,7 @@ export function useMqttModbusSession(editor, api = mqttModbusApi) {
   function restore(session) {
     // 电表固定主题属于运行路由，不覆盖网关原有的探测器主题草稿。
     const restoredGateway = { ...session.gateway, qos: String(session.gateway.qos) }
-    if (session.kind === 'meter') { delete restoredGateway.downTopic; delete restoredGateway.upTopic }
+    if (['meter', 'io'].includes(session.kind)) { delete restoredGateway.downTopic; delete restoredGateway.upTopic }
     let gateway = editor.gateways.value.find(g => g.key === session.gateway.key)
     if (!gateway) {
       gateway = { downTopic: '', upTopic: '', ...restoredGateway, interval: '2000' }
@@ -28,7 +29,18 @@ export function useMqttModbusSession(editor, api = mqttModbusApi) {
     } else if (!hydrated.has(session.sessionId)) {
       Object.assign(gateway, restoredGateway)
     }
+    if (session.kind === 'io') {
+      syncIo(session)
+      if (!hydrated.has(session.sessionId)) {
+        editor.devices.value.filter(d => d.gatewayKey === session.gateway.key).forEach(d => { d.gatewayKey = '' })
+        for (const type of Object.keys(editor.meterGatewayKeys.value)) if (editor.meterGatewayKeys.value[type] === session.gateway.key) editor.meterGatewayKeys.value[type] = ''
+        hydrated.add(session.sessionId)
+      }
+      return
+    }
     if (hydrated.has(session.sessionId)) return
+    // 恢复服务端真实会话时，解除与其冲突的本地 I/O 路由草稿。
+    if (editor.gatewayIoCount(session.gateway.key)) editor.ioDraft.value.gatewayKey = ''
     if (session.kind === 'meter') {
       // 服务端运行快照是恢复依据；仅首次恢复，后续轮询不得覆盖未应用草稿。
       editor.devices.value.filter(d => d.gatewayKey === session.gateway.key).forEach(d => { d.gatewayKey = '' })
@@ -63,11 +75,36 @@ export function useMqttModbusSession(editor, api = mqttModbusApi) {
     }
     hydrated.add(session.sessionId)
   }
+  const ioSignature = io => JSON.stringify(ioPayload(io))
+  // 基线属于共享草稿，切换页面挂载后也不能丢失旧版本保护。
+  function loadIoRunning(session) {
+    const target = session || sessions.value.find(s => s.kind === 'io' && s.gateway.key === editor.ioDraft.value.gatewayKey)
+    if (!target?.io) return
+    editor.ioDraft.value = { ...target.io, inputs: [...target.io.inputs], outputs: [...target.io.outputs] }
+    editor.ioBaseline.value = { sessionId: target.sessionId, version: target.version, signature: ioSignature(target.io) }
+  }
+  function syncIo(session) {
+    const baseline = editor.ioBaseline.value
+    let clean = false
+    try { clean = baseline?.signature === ioSignature(editor.ioDraft.value) } catch { /* 非法草稿保留，提交时校验。 */ }
+    if (!baseline || baseline.sessionId !== session.sessionId || clean) loadIoRunning(session)
+  }
+  function ioDirty(key) {
+    const session = sessions.value.find(s => s.kind === 'io' && s.gateway.key === key)
+    if (!session) return false
+    try { return editor.ioBaseline.value?.signature !== ioSignature(editor.ioDraft.value) } catch { return true }
+  }
+  const ioExternalUpdate = computed(() => {
+    const baseline = editor.ioBaseline.value
+    const session = sessions.value.find(s => s.sessionId === baseline?.sessionId)
+    return !!session && session.version !== baseline.version
+  })
   async function readState() {
     try {
       if (!capabilitiesLoaded) {
         const capabilities = api.capabilities ? await api.capabilities() : {}
         meterSupported.value = capabilities.meter?.encodingProfile === 'firesys-legacy-v1'
+        ioSupported.value = capabilities.io?.compatibilityProfile === IO_PROFILE
         capabilitiesLoaded = true
       }
       const list = await api.list()
@@ -133,12 +170,14 @@ export function useMqttModbusSession(editor, api = mqttModbusApi) {
   async function connect() {
     if (!ready.value || active.value) return
     const g = editor.activeGateway.value
+    const io = editor.gatewayIoCount(g.key) > 0
+    if (io && !ioSupported.value) { error.value = '当前后端未声明支持 I/O，请更新 Java 服务。'; return }
     const meter = editor.gatewayMeterCount(g.key) > 0
     if (meter && !meterSupported.value) { error.value = '当前后端未声明支持电表，请更新 Java 服务。'; return }
     await mutate(async () => {
       const { key, name, gatewayId, brokerUrl, clientId, downTopic, upTopic } = g
       try {
-        const session = await api.open({ gateway: { key, name, gatewayId, brokerUrl, clientId: clientId || null, qos: Number(g.qos), downTopic: meter ? METER_DOWN : downTopic || null, upTopic: meter ? METER_UP : upTopic || null }, kind: meter ? 'meter' : 'early', devices: meter ? [] : devicePayload(key), ...(meter ? { meters: meterPayloads(key) } : {}), username: username.value, password: password.value })
+        const session = await api.open({ gateway: { key, name, gatewayId, brokerUrl, clientId: clientId || null, qos: Number(g.qos), downTopic: io ? IO_DOWN : meter ? METER_DOWN : downTopic || null, upTopic: io ? IO_UP : meter ? METER_UP : upTopic || null }, kind: io ? 'io' : meter ? 'meter' : 'early', devices: meter || io ? [] : devicePayload(key), ...(meter ? { meters: meterPayloads(key) } : {}), ...(io ? { io: ioPayload(editor.ioDraft.value) } : {}), username: username.value, password: password.value })
         hydrated.add(session.sessionId)
         sessions.value.push(session)
         log('连接', `${g.name} 已订阅 ${session.gateway.downTopic}，等待查询。`)
@@ -152,7 +191,15 @@ export function useMqttModbusSession(editor, api = mqttModbusApi) {
   async function applyProfile(gatewayKey) {
     const session = typeof gatewayKey === 'string' ? sessions.value.find(s => s.gateway.key === gatewayKey) : active.value
     if (session) await mutate(async () => {
-      const updated = await api.profile(session.sessionId, { expectedVersion: session.version, ...(session.kind === 'meter' ? { meters: meterPayloads(session.gateway.key) } : { devices: devicePayload(session.gateway.key) }) })
+      const submittedIo = session.kind === 'io' ? ioPayload(editor.ioDraft.value) : undefined
+      const updated = await api.profile(session.sessionId, { expectedVersion: session.kind === 'io' ? editor.ioBaseline.value?.version : session.version, ...(submittedIo ? { io: submittedIo } : session.kind === 'meter' ? { meters: meterPayloads(session.gateway.key) } : { devices: devicePayload(session.gateway.key) }) })
+      if (submittedIo) {
+        // 请求等待期间仍可编辑；确认已提交的基线，但保留后来修改的草稿。
+        let unchanged = false
+        try { unchanged = ioSignature(editor.ioDraft.value) === ioSignature(submittedIo) } catch { /* 保留非法草稿供用户修正。 */ }
+        if (unchanged) loadIoRunning(updated)
+        else editor.ioBaseline.value = { sessionId: updated.sessionId, version: updated.version, signature: ioSignature(updated.io) }
+      }
       sessions.value = sessions.value.map(s => s.sessionId === updated.sessionId ? updated : s)
       log('配置', `运行数据已更新到版本 ${updated.version}。`)
     })
@@ -162,5 +209,5 @@ export function useMqttModbusSession(editor, api = mqttModbusApi) {
     disposed = true; clearInterval(timer); password.value = ''; username.value = ''
     // 离开停止续租；后端 60 秒内回收，返回页面可在到期前恢复。
   })
-  return { meterSupported, meterDirty, sessions, busy, error, ready, username, password, active, topologyLocked, connect, stop, applyProfile, refresh }
+  return { ioSupported, ioDirty, ioExternalUpdate, loadIoRunning, meterSupported, meterDirty, sessions, busy, error, ready, username, password, active, topologyLocked, connect, stop, applyProfile, refresh }
 }

@@ -45,14 +45,15 @@ export function createEarlyModbusMqttDraft() {
     selectedTemplate: ref('normal'), dataTab: ref('input'), gateways: ref([gateway]),
     selectedGatewayKey: ref(gateway.key), devices: ref([device]), selectedDeviceId: ref(device.id),
     meterGatewayKeys: ref({ dc: '', ac: '' }), meters: ref(createMeterDrafts()),
-    previewCount: ref(0), lastPreview: ref('尚未预览'), runtimeSessions: ref([]),
+    ioDraft: ref({ id: 'io-1', model: 'JY-DAM0404', compatibilityProfile: 'firesys-io-legacy-v1', gatewayKey: '', address: 254, inputs: [true, false, false, true], outputs: [false, false, false, false] }),
+    ioBaseline: ref(null), previewCount: ref(0), lastPreview: ref('尚未预览'), runtimeSessions: ref([]),
     logs: ref([{ time: now(), kind: '系统', message: '本地预览已就绪；真实收发请连接 MQTT 网关。' }])
   }
 }
 const sharedDraft = createEarlyModbusMqttDraft()
 
 export function useEarlyModbusMqtt(draft = sharedDraft) {
-  const { selectedTemplate, dataTab, gateways, selectedGatewayKey, devices, selectedDeviceId, meterGatewayKeys, meters, previewCount, lastPreview, logs, runtimeSessions } = draft
+  const { selectedTemplate, dataTab, gateways, selectedGatewayKey, devices, selectedDeviceId, meterGatewayKeys, meters, ioDraft, ioBaseline, previewCount, lastPreview, logs, runtimeSessions } = draft
   const inputRegisterNames = [
     '烟雾实时曲线值', '故障类型位图', '报警级别', '设备工作状态',
     '当前阈值：火警 2', '当前阈值：火警 1', '当前阈值：巡警', '当前阈值：预警', '当前阈值：示警',
@@ -76,7 +77,7 @@ export function useEarlyModbusMqtt(draft = sharedDraft) {
   const gatewayDevices = computed(() => devices.value.filter((device) => device.gatewayKey === selectedGatewayKey.value))
   const unboundDevices = computed(() => devices.value.filter((device) => !device.gatewayKey))
   // 电表网关不筛掉探测器草稿；查看设备与设备实际 MQTT 归属独立。
-  const visibleDevices = computed(() => gatewayMeterCount(selectedGatewayKey.value)
+  const visibleDevices = computed(() => gatewayMeterCount(selectedGatewayKey.value) || gatewayIoCount(selectedGatewayKey.value)
     ? devices.value : [...gatewayDevices.value, ...unboundDevices.value])
   const activeDevice = computed(() => visibleDevices.value.find((device) => device.id === selectedDeviceId.value) || visibleDevices.value[0])
   // 通过设备的唯一绑定解析发送目标，切换界面不会改变设备的归属。
@@ -107,16 +108,30 @@ export function useEarlyModbusMqtt(draft = sharedDraft) {
   const running = ref(false)
   let timer, disposed = false
 
-  const downTopic = computed(() => gatewayMeterCount(selectedGatewayKey.value) ? 'firetopic/__meterTopicKey/down' : activeGateway.value.downTopic || `firetopic/${gatewayId.value || '{gatewayId}'}/down`)
-  const upTopic = computed(() => gatewayMeterCount(selectedGatewayKey.value) ? 'firetopic/__meterTopicKey/up' : activeGateway.value.upTopic || `firetopic/${gatewayId.value || '{gatewayId}'}/up`)
+  const downTopic = computed(() => gatewayIoCount(selectedGatewayKey.value) ? 'I/O 下行主题待确认' : gatewayMeterCount(selectedGatewayKey.value) ? 'firetopic/__meterTopicKey/down' : activeGateway.value.downTopic || `firetopic/${gatewayId.value || '{gatewayId}'}/down`)
+  const upTopic = computed(() => gatewayIoCount(selectedGatewayKey.value) ? 'I/O 上行主题待确认' : gatewayMeterCount(selectedGatewayKey.value) ? 'firetopic/__meterTopicKey/up' : activeGateway.value.upTopic || `firetopic/${gatewayId.value || '{gatewayId}'}/up`)
 
   function gatewayMeterCount(gatewayKey) {
     return Object.values(meterGatewayKeys.value).filter((key) => key && key === gatewayKey).length
   }
 
+  function gatewayIoCount(gatewayKey) {
+    return gatewayKey && ioDraft.value.gatewayKey === gatewayKey ? 1 : 0
+  }
+
+  // I/O 使用固定主题，独占网关，不能与电表或探测器混绑。
+  function bindIo(targetGatewayKey) {
+    if (runtimeSessions.value.length || (targetGatewayKey && (!gateways.value.some(g => g.key === targetGatewayKey)
+      || gatewayMeterCount(targetGatewayKey) || gatewayDeviceCount(targetGatewayKey)))) return false
+    ioDraft.value.gatewayKey = targetGatewayKey
+    addLog('I/O', targetGatewayKey ? 'I/O 已绑定网关；连接后按固定主题接收查询与控制。' : 'I/O 已解除绑定。')
+    return true
+  }
+
   // 电表与探测器互斥。只解除设备关联，不删除设备或修改测量数据。
   function bindMeter(type, targetGatewayKey) {
     if (!Object.hasOwn(meterGatewayKeys.value, type) || runtimeSessions.value.length) return false
+    if (targetGatewayKey && gatewayIoCount(targetGatewayKey)) return false
     if (targetGatewayKey && !gateways.value.some((gateway) => gateway.key === targetGatewayKey)) return false
     if (meterGatewayKeys.value[type] === targetGatewayKey) return true
     const gateway = gateways.value.find((item) => item.key === targetGatewayKey)
@@ -213,7 +228,7 @@ export function useEarlyModbusMqtt(draft = sharedDraft) {
   }
 
   function addDevice(copy = false) {
-    if (gatewayMeterCount(selectedGatewayKey.value)) return
+    if (gatewayMeterCount(selectedGatewayKey.value) || gatewayIoCount(selectedGatewayKey.value)) return
     if (gatewayDevices.value.length >= 247) return
     const device = createDevice(gatewayDevices.value.length + 1, copy ? activeDevice.value : undefined, selectedGatewayKey.value)
     device.address = nextAddress()
@@ -245,8 +260,8 @@ export function useEarlyModbusMqtt(draft = sharedDraft) {
 
   function bindDevice(device, targetGatewayKey) {
     if (!device || !gateways.value.some((gateway) => gateway.key === targetGatewayKey)) return
-    if (gatewayMeterCount(targetGatewayKey)) {
-      addLog('设备', '该网关已绑定电表，请先解除其全部电表绑定，再绑定极早期设备。')
+    if (gatewayMeterCount(targetGatewayKey) || gatewayIoCount(targetGatewayKey)) {
+      addLog('设备', '该网关已绑定电表或 I/O，请先解除其绑定，再绑定极早期设备。')
       return
     }
     if (device.gatewayKey === targetGatewayKey) return
@@ -276,22 +291,22 @@ export function useEarlyModbusMqtt(draft = sharedDraft) {
     return candidate
   }
 
-  function addGateway(copy = false) {
+  function addGateway(copy = false, includeDevices = true) {
     const source = copy ? activeGateway.value : null
     const number = gateways.value.length + 1
     const gateway = source
       ? { ...source, key: `gateway-${Date.now()}-${Math.random().toString(16).slice(2, 6)}`, name: `${source.name} 副本`, gatewayId: uniqueGatewayId(source.gatewayId, true), clientId: '', downTopic: '', upTopic: '' }
       : { key: `gateway-${Date.now()}-${Math.random().toString(16).slice(2, 6)}`, name: `网关 ${number}`, gatewayId: uniqueGatewayId(`gateway-${String(number).padStart(3, '0')}`), brokerUrl: '', qos: '0', interval: '2000' }
     gateways.value.push(gateway)
-    const copyingMeterGateway = copy && gatewayMeterCount(source.key) > 0
-    const sourceDevices = copy ? gatewayDevices.value : []
+    const copyingMeterGateway = copy && (gatewayMeterCount(source.key) > 0 || gatewayIoCount(source.key))
+    const sourceDevices = copy && includeDevices ? gatewayDevices.value : []
     if (sourceDevices.length) {
       sourceDevices.forEach((device) => {
         const duplicate = createDevice(device.address, device, gateway.key)
         duplicate.address = device.address
         devices.value.push(duplicate)
       })
-    } else if (!copyingMeterGateway) {
+    } else if (includeDevices && !copyingMeterGateway) {
       devices.value.push(createDevice(1, undefined, gateway.key))
     }
     selectedGatewayKey.value = gateway.key
@@ -302,7 +317,7 @@ export function useEarlyModbusMqtt(draft = sharedDraft) {
   function removeGateway(gateway) {
     if (gateways.value.length <= 1 || runtimeSessions.value.length) return
     const remaining = gateways.value.filter((item) => item.key !== gateway.key)
-    const deviceDestinations = remaining.filter((item) => !gatewayMeterCount(item.key))
+    const deviceDestinations = remaining.filter((item) => !gatewayMeterCount(item.key) && !gatewayIoCount(item.key))
     const destination = remaining[0]
     const movingDevices = devices.value.filter((device) => device.gatewayKey === gateway.key)
     const availableCapacity = deviceDestinations.reduce((total, item) => total + Math.max(0, 247 - gatewayDeviceCount(item.key)), 0)
@@ -319,6 +334,7 @@ export function useEarlyModbusMqtt(draft = sharedDraft) {
     for (const type of Object.keys(meterGatewayKeys.value)) {
       if (meterGatewayKeys.value[type] === gateway.key) meterGatewayKeys.value[type] = ''
     }
+    if (gatewayIoCount(gateway.key)) ioDraft.value.gatewayKey = ''
     gateways.value = remaining
     if (selectedGatewayKey.value === gateway.key) {
       selectedGatewayKey.value = destination.key
@@ -389,7 +405,7 @@ export function useEarlyModbusMqtt(draft = sharedDraft) {
 
   return { templates, selectedTemplate, dataTab, gateways, selectedGatewayKey, activeGateway,
     devices, gatewayDevices, unboundDevices, visibleDevices, selectedDeviceId, activeDevice, deviceGateway, deviceDownTopic, deviceUpTopic, registerRows,
-    meterGatewayKeys, meters, gatewayMeterCount, bindMeter,
+    meterGatewayKeys, meters, gatewayMeterCount, bindMeter, ioDraft, ioBaseline, gatewayIoCount, bindIo,
     faultOptions, deviceAlarm, deviceSeverityClass, faultSummary, temperature, responsePreview, addressHex, queryFrame, responseFrame,
     gatewayId, brokerUrl, qos, interval, running, previewCount, lastPreview, logs, downTopic, upTopic,
     updateVersion, updateFault, isFaultSelected, numberRange, asciiChar, isAsciiAddress, fieldOptions,

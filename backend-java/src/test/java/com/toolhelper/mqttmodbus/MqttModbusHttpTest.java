@@ -31,6 +31,10 @@ class MqttModbusHttpTest {
             assertEquals(200,caps.statusCode()); assertEquals(8,json.readTree(caps.body()).path("data").path("maxSessions").asInt());
             assertFalse(json.readTree(caps.body()).path("requestId").asText().isBlank());
             assertEquals(MeterProfile.ENCODING,json.readTree(caps.body()).path("data").path("meter").path("encodingProfile").asText());
+            assertEquals(254,json.readTree(caps.body()).path("data").path("io").path("address").asInt());
+            String ioBody=json.writeValueAsString(IoMqttIntegrationTest.request("tcp://127.0.0.1:1","io-http"));
+            for(String invalid:List.of(ioBody.replace("\"address\":254","\"address\":1"),ioBody.replace("/down","/wrong"),ioBody.replaceFirst("true","1"),ioBody.replace("firesys-io-legacy-v1","unknown")))
+                assertEquals(400,send(client,base,token,"/sessions","POST",invalid).statusCode());
             String meterBody=json.writeValueAsString(MeterMqttIntegrationTest.request("tcp://127.0.0.1:1","meter-http",List.of(MeterModbusCodecTest.meter("meter-http","dc"))));
             assertEquals(400,send(client,base,token,"/sessions","POST",meterBody.replace("\"350.0\"","350.0")).statusCode());
             assertEquals(400,send(client,base,token,"/sessions","POST",meterBody.replace("firesys-legacy-v1","unknown")).statusCode());
