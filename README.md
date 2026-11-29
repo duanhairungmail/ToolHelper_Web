@@ -35,7 +35,7 @@
 | 远程外挂连接 | `/tools/remote` | Java 插件管理、真实状态与任务轮询、四协议参数传递；当前适配 electerm 5.12.6，真实协议连接待验收 |
 | 数据库外挂连接 | `/tools/database` | Java 管理 DBX 下载、启动、更新、删除、打开目录；MySQL/PostgreSQL 带参连接，密码显式选择本次传递 |
 | 极早期接口验证 | `/tools/api` | Java 登录、固定接口串行验证、全量设备ID/MQTT主题查询、Cron自动检测、清空日志、当前表格xlsx/docx导出；不建立MQTT订阅连接 |
-| 极早期Modbus协议模拟 | `/tools/early-modbus-mqtt` | Java 连接 MQTT 3.1.1 TCP Broker，多网关独立订阅 RTU 查询，按绑定设备应答 FC 01/03/04；操作说明见 backend-java/README.md |
+| 极早期协议模拟 | `/tools/early-modbus-mqtt` | 三栏工作台：设备路由、数据编辑、报文预览与活动；Java 连接 MQTT 3.1.1 TCP Broker，多网关按绑定设备应答 FC 01/03/04；操作说明见 backend-java/README.md |
 | 电表与 I/O 模拟 | `/tools/meter-io-mqtt` | 独立工作台；电表与 I/O 使用 Java MQTT 真实会话；I/O 支持 FE 地址、FC01/02/05/0F、运行状态回读与按版本应用 |
 | 获取设备 MAC 地址 | `/tools/mac` | Java 查询 Windows 本机 IPv4 邻居映射；JSON 台账编辑/保存、单行/批量通信、取消、复制、选择行列导出 xlsx/docx |
 | Node-RED 可视化编排 | `/tools/nodered` | 独立 Node.js/Node-RED 环境、官方画布、原生导入/导出/部署/Debug、Java启停与更新快照；Windows x64，真实串口待验收 |

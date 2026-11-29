@@ -4,7 +4,7 @@ export const tools = [
   { id: 'api', group: '连接与接口', name: '极早期接口验证', keywords: 'API MQTT', lead: '登录目标后验证固定接口、读取设备与MQTT主题，支持定时检测和表格导出。', action: '查看操作区' },
   { id: 'mac', group: '连接与接口', name: '获取设备 MAC 地址', keywords: 'ARP', lead: '查询本机局域网 IPv4 / MAC 映射，支持设备台账保存与导出。', action: '查看台账' },
   { id: 'nodered', group: 'MQTT 测试工具', name: 'Node-RED 可视化编排', keywords: 'MQTT Modbus HTTP', lead: '拖拽节点编排流程，部署后通过 Debug 查看运行结果。', action: '刷新状态' },
-  { id: 'early-modbus-mqtt', group: 'MQTT 测试工具', name: '极早期 Modbus 协议模拟', keywords: 'MQTT Modbus RTU 设备模拟', lead: '管理多网关与设备绑定，通过 Java 服务接收 MQTT 中的 Modbus RTU 查询，按编辑的数据返回设备响应。', action: '连接网关' },
+  { id: 'early-modbus-mqtt', group: 'MQTT 测试工具', name: '极早期协议模拟', keywords: 'MQTT Modbus RTU 设备模拟', lead: '管理多网关与设备绑定，通过 Java 服务接收 MQTT 中的 Modbus RTU 查询，按编辑的数据返回设备响应。' },
   { id: 'meter-io-mqtt', group: 'MQTT 测试工具', name: '电表与 I/O 模拟', keywords: 'MQTT Modbus 电表 DJSU2108 DDSU2108 JY-DAM0404 干接点', lead: '独立管理电表数据与 I/O 通道，通过 MQTT 接收查询与控制并返回设备运行数据。' },
   { id: 'druid', group: '安全与运维', name: 'Druid 漏洞检测', keywords: '安全扫描 监控 未授权', lead: '检查固定监控端点的匿名访问与数据暴露，提供脱敏证据及整改建议。', action: '查看检测区' },
   { id: 'kylin', group: '安全与运维', name: 'KylinOS 运维策略', keywords: 'SSH 自动登录 VNC openGauss 系统优化', lead: '通过 Java SSH 检测系统与策略，预览、确认后部署，保留备份与验证结果。', action: '查看策略' },
