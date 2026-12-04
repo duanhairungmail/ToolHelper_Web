@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { createRenderer } from 'vue'
 import { createDruidScanApi } from '../src/api/druidScan.js'
 import { createDruidDraft, useDruidScan } from '../src/composables/useDruidScan.js'
+import { countDruidStates, druidState } from '../src/utils/druidPresentation.js'
 
 const settle = async () => { for (let i = 0; i < 4; i++) await new Promise(resolve => setImmediate(resolve)) }
 const job = (taskId = 't1', status = 'COMPLETED') => ({ taskId, status, kind: 'ANONYMOUS', total: 1, done: 1 })
@@ -83,4 +84,46 @@ test('清空只清本模块结果，已过期任务不会重发，选择导出�
     await settle(); vm.state.scope.value = 'selected'; await vm.state.download(); assert.equal(vm.state.error.value.code, 'NO_EXPORT_DATA')
     vm.api.history = async () => []; await vm.state.clear(); assert.equal(clears, 1); assert.equal(vm.state.rows.value.length, 0)
   } finally { vm.unmount() }
+})
+
+test('工作台按后端复测结论分组，路径未发现和未执行不能变成已拦截', () => {
+  const statuses = ['DATA_EXPOSED', 'PAGE_EXPOSED', 'BLOCKED', 'PATH_NOT_FOUND', 'INCONCLUSIVE', undefined]
+  const rows = statuses.map(status => ({ retest: status ? { status } : undefined }))
+  assert.deepEqual(rows.map(row => druidState(row.retest)), ['exposed', 'exposed', 'blocked', 'unknown', 'unknown', 'unknown'])
+  assert.deepEqual(countDruidStates(rows), { exposed: 2, blocked: 1, unknown: 3 })
+  assert.equal(druidState({ status: 'UNKNOWN_FUTURE_STATUS' }), 'unknown')
+})
+
+test('快速切换目标不显示旧证据，迟到详情和错误不能覆盖当前目标', async () => {
+  const responses = new Map()
+  const vm = mount({ history: async () => [job()], detail: (_taskId, targetId) => new Promise((resolve, reject) => responses.set(targetId, { resolve, reject })) })
+  try {
+    await settle()
+    const first = vm.state.showDetail({ targetId: 'old' })
+    const second = vm.state.showDetail({ targetId: 'current' })
+    assert.equal(vm.state.detail.value, null)
+    responses.get('current').resolve({ targetId: 'current', evidence: [] }); await second
+    responses.get('old').reject({ code: 'OLD_ERROR' }); await first
+    assert.equal(vm.state.detail.value.targetId, 'current'); assert.equal(vm.state.error.value, null)
+    const third = vm.state.showDetail({ targetId: 'late' })
+    assert.equal(vm.state.detail.value, null)
+    await vm.state.choose('other-task')
+    responses.get('late').resolve({ targetId: 'late', evidence: [] }); await third
+    assert.equal(vm.state.detail.value, null)
+  } finally { vm.unmount() }
+})
+
+test('工作台导出仍发送已选目标、真实列和详情选项，并触发文件下载', async () => {
+  let exported, clicked = false, downloaded = ''
+  const previousDocument = globalThis.document
+  globalThis.document = { body: { appendChild() {} }, createElement: () => ({ click() { clicked = true; downloaded = this.download }, remove() {} }) }
+  const vm = mount({ history: async () => [job()], results: async () => ({ total: 2, items: [{ targetId: 'r1' }, { targetId: 'r2' }] }),
+    download: async body => { exported = body; return { blob: new Blob(['fixture-report']), filename: 'ToolHelper-druid.docx' } } })
+  try {
+    await settle(); vm.state.selected.value = ['r2']; vm.state.scope.value = 'selected'; vm.state.format.value = 'docx'
+    vm.state.columns.value = ['index', 'target', 'retest']; vm.state.includeDetails.value = false; vm.state.exportOpen.value = true
+    await vm.state.download()
+    assert.deepEqual(exported, { taskId: 't1', targetIds: ['r2'], columns: ['index', 'target', 'retest'], format: 'docx', details: false })
+    assert.equal(clicked, true); assert.equal(downloaded, 'ToolHelper-druid.docx'); assert.equal(vm.state.exportOpen.value, false)
+  } finally { vm.unmount(); if (previousDocument === undefined) delete globalThis.document; else globalThis.document = previousDocument }
 })

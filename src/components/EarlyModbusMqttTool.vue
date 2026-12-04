@@ -112,7 +112,7 @@ watch([() => activeDevice.value?.id, dataTab, search, section], () => closeFault
             <div v-if="!filteredRows.length" class="empty">没有匹配的协议字段</div>
           </div>
         </div>
-        
+
         <footer class="editor-footer"><span><i class="dot" :class="{ amber: dirty }"></i>{{ deviceSession ? dirty ? '有未应用修改' : `运行版本 v${version} · 已应用` : '本地草稿 · 修改实时反映到预览' }}</span><button class="primary" :disabled="!canApply" @click="apply">应用当前网关数据 <span>↗</span></button></footer>
       </template><div v-else class="empty">此网关还没有设备，添加一台开始编辑。</div>
     </section>

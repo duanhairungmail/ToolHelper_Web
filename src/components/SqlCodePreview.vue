@@ -25,11 +25,11 @@ const highlighted = computed(() => {
 </template>
 
 <style scoped>
-.sql-code-preview{display:flex;flex:1;min-height:0;overflow:auto;padding:8px 0 28px;scrollbar-color:#3c535c transparent;scrollbar-width:thin}
+.sql-code-preview{display:flex;flex:1;min-height:0;overflow:auto;padding:8px 0 28px;scrollbar-color:#b8cbce transparent;scrollbar-width:thin}
 .sql-code-preview pre{margin:0;font:12px/2.1 'Cascadia Code','Consolas',ui-monospace,monospace;white-space:pre}
-.sql-line-numbers{position:sticky;left:0;align-self:flex-start;flex:none;min-width:52px;padding-right:18px;text-align:right;color:#5b7a85;background:#14252c;user-select:none}
-.sql-source-code{padding-right:24px;color:#c2d5db;min-width:0}.sql-source-code code{font:inherit}
-.keyword{color:#6cc3cf}.string{color:#b2cd98}.name{color:#e2caa0}.number{color:#c49ed9}.comment{color:#7f9b92}
+.sql-line-numbers{position:sticky;left:0;align-self:flex-start;flex:none;min-width:52px;padding-right:18px;text-align:right;color:#738d96;background:#fafcfc;user-select:none}
+.sql-source-code{padding-right:24px;color:#344f58;min-width:0}.sql-source-code code{font:inherit}
+.keyword{color:#087f8c}.string{color:#397638}.name{color:#865f2d}.number{color:#8051a6}.comment{color:#697e73}
 @media(min-width:1700px){.sql-code-preview pre{font-size:14px}}
 @media(max-width:1050px){.sql-code-preview{min-height:260px}}
 </style>

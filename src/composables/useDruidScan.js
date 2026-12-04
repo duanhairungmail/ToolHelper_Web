@@ -89,8 +89,9 @@ export function useDruidScan(api = druidScanApi, draft = sharedDraft, confirm = 
   }
   async function showDetail(row) {
     const id = viewId.value, ticket = ++detailGeneration
+    detail.value = null
     try { const result = await api.detail(id, row.targetId, signal); if (!disposed && viewId.value === id && ticket === detailGeneration) detail.value = result }
-    catch (failure) { if (!disposed) error.value = failure }
+    catch (failure) { if (!disposed && viewId.value === id && ticket === detailGeneration) error.value = failure }
   }
   const cancel = () => !running.value || pending.value ? undefined : perform(async () => { active.value = await api.cancel(active.value.taskId, signal) })
   const clear = () => busy.value || !confirm('清空本模块所有已结束检测结果？不会访问或重置目标，未下载的报告将无法恢复。') ? undefined : perform(async () => {
