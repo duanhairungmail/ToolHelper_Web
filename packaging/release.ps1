@@ -47,19 +47,17 @@ $stage = Join-Path $stageParent 'ToolHelper_Web'
 $runtimeDownload = Join-Path $stageParent 'runtime-download'
 $launcherOut = Join-Path $stageParent 'launcher'
 New-Item -ItemType Directory -Force -Path $stage, $runtimeDownload, $launcherOut | Out-Null
+$previousConsoleEncoding = [Console]::OutputEncoding
 try {
+    # 双击批处理时控制台可能使用本地代码页；Node.js 和 Maven 的构建日志按 UTF-8 读取。
+    [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
     Write-Host '[1/8] 使用 lockfile 安装依赖、测试并构建前端'
     Push-Location $repo
     try {
         npm ci
         if ($LASTEXITCODE -ne 0) { throw 'npm ci 失败。' }
-        # node:test 输出 UTF-8，双击批处理启动时控制台可能使用本地代码页。
-        $previousConsoleEncoding = [Console]::OutputEncoding
-        try {
-            [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
-            $frontendTestOutput = @(& npm test 2>&1)
-            $frontendTestExitCode = $LASTEXITCODE
-        } finally { [Console]::OutputEncoding = $previousConsoleEncoding }
+        $frontendTestOutput = @(& npm test 2>&1)
+        $frontendTestExitCode = $LASTEXITCODE
         $frontendTestOutput | ForEach-Object { Write-Host $_ }
         if ($frontendTestExitCode -ne 0) { throw 'npm test 失败。' }
         $frontendSummaryPattern = '^(?:[^\x00-\x7F]\S*?\s*)?(?<summary>tests [1-9][0-9]*)\s*$'
@@ -233,10 +231,12 @@ ToolHelper_Web v$Version
     Write-Output "PACKAGE_OK zip=$zipPath sizeBytes=$((Get-Item -LiteralPath $zipPath).Length) sha256=$hash manifest=$manifestPath"
     Write-Output "TESTS_OK frontend=$frontendTestSummary javaTests=$($javaTestSummary.tests) javaFailures=$($javaTestSummary.failures) javaErrors=$($javaTestSummary.errors) javaSkipped=$($javaTestSummary.skipped)"
 } finally {
-    if (Test-Path -LiteralPath $stageParent) {
-        $resolved = (Resolve-Path -LiteralPath $stageParent).Path
-        $tempRoot = [IO.Path]::GetFullPath($env:TEMP).TrimEnd('\') + '\'
-        if (-not $resolved.StartsWith($tempRoot, [StringComparison]::OrdinalIgnoreCase)) { throw "拒绝清理临时目录外路径：$resolved" }
-        Remove-Item -LiteralPath $resolved -Recurse -Force -ErrorAction Stop
-    }
+    try {
+        if (Test-Path -LiteralPath $stageParent) {
+            $resolved = (Resolve-Path -LiteralPath $stageParent).Path
+            $tempRoot = [IO.Path]::GetFullPath($env:TEMP).TrimEnd('\') + '\'
+            if (-not $resolved.StartsWith($tempRoot, [StringComparison]::OrdinalIgnoreCase)) { throw "拒绝清理临时目录外路径：$resolved" }
+            Remove-Item -LiteralPath $resolved -Recurse -Force -ErrorAction Stop
+        }
+    } finally { [Console]::OutputEncoding = $previousConsoleEncoding }
 }
