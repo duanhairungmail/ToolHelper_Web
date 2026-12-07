@@ -53,13 +53,20 @@ try {
     try {
         npm ci
         if ($LASTEXITCODE -ne 0) { throw 'npm ci 失败。' }
-        $frontendTestOutput = @(& npm test 2>&1)
-        $frontendTestExitCode = $LASTEXITCODE
+        # node:test 输出 UTF-8，双击批处理启动时控制台可能使用本地代码页。
+        $previousConsoleEncoding = [Console]::OutputEncoding
+        try {
+            [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+            $frontendTestOutput = @(& npm test 2>&1)
+            $frontendTestExitCode = $LASTEXITCODE
+        } finally { [Console]::OutputEncoding = $previousConsoleEncoding }
         $frontendTestOutput | ForEach-Object { Write-Host $_ }
         if ($frontendTestExitCode -ne 0) { throw 'npm test 失败。' }
-        $frontendSummaryLine = $frontendTestOutput | Where-Object { $_.ToString() -match 'ℹ tests [0-9]+' } | Select-Object -Last 1
-        if (-not $frontendSummaryLine) { throw '无法从 npm test 输出中读取测试摘要。' }
-        $frontendTestSummary = $frontendSummaryLine.ToString().Trim()
+        $frontendSummaryPattern = '^(?:[^\x00-\x7F]\S*?\s*)?(?<summary>tests [1-9][0-9]*)\s*$'
+        $frontendTestSummary = $frontendTestOutput | ForEach-Object {
+            if ($_.ToString().Trim() -match $frontendSummaryPattern) { $Matches.summary }
+        } | Select-Object -Last 1
+        if (-not $frontendTestSummary) { throw '无法从 npm test 输出中读取测试摘要。' }
         npm run build
         if ($LASTEXITCODE -ne 0) { throw 'npm run build 失败。' }
     } finally { Pop-Location }
