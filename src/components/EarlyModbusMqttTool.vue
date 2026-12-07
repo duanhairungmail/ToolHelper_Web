@@ -216,7 +216,7 @@ small{
 .eyebrow{
   font-size:9px;
   letter-spacing:1.7px;
-  color:#8a9ab2;
+  color:#172033;
   margin-bottom:9px
 }
 h1{
@@ -231,14 +231,14 @@ h1 span{
   font-size:10px;
   border:1px solid #e0e6f0;
   border-radius:4px;
-  color:#90a0b8;
+  color:#172033;
   padding:3px 7px;
   letter-spacing:0;
   font-weight:400
 }
 .page-title p{
   font-size:11px;
-  color:#929eb1;
+  color:#172033;
   margin-top:9px
 }
 .page-metrics{
@@ -252,7 +252,7 @@ h1 span{
   flex-direction:column;
   gap:4px;
   font-size:10px;
-  color:#93a0b3
+  color:#172033
 }
 .page-metrics strong{
   font-size:23px;
@@ -273,7 +273,7 @@ h1 span{
   border:1px solid #e0e9f8;
   border-radius:7px;
   background:#f0f5fd;
-  color:#7c91b1;
+  color:#172033;
   font-size:11px;
   padding:11px 14px;
   margin-bottom:18px;
@@ -295,7 +295,7 @@ h1 span{
   white-space:nowrap;
   font-size:8px;
   letter-spacing:1px;
-  color:#93a9c9
+  color:#172033
 }
 .card{
   background:#fff;
@@ -318,7 +318,7 @@ h1 span{
   min-width:0
 }
 .card-title p{
-  color:#99a4b5;
+  color:#172033;
   font-size:10px;
   margin-top:6px;
   line-height:1.4
@@ -368,7 +368,7 @@ h1 span{
   display:flex;
   align-items:center;
   gap:6px;
-  color:#9aa4b4;
+  color:#172033;
   font-size:10px;
   white-space:nowrap;
   margin-left:6px
@@ -399,7 +399,7 @@ h1 span{
 }
 .gateway-config label>span,.advanced-config label>span{
   font-size:10px;
-  color:#8995a7
+  color:#172033
 }
 .gateway-config input{
   width:100%
@@ -423,7 +423,7 @@ h1 span{
 .run-button.stop{
   background:#fdf4f3;
   color:#bc6e69;
-  border-color:#edd6d3
+  border-color:#172033
 }
 .gateway-footer{
   border-top:1px solid #edf0f6;
@@ -444,7 +444,7 @@ h1 span{
 }
 .topic code{
   font-size:11px;
-  color:#7d8ca3
+  color:#172033
 }
 .tag{
   font-size:8px;
@@ -468,7 +468,7 @@ h1 span{
   border:0;
   background:transparent;
   padding:2px;
-  color:#8092ad;
+  color:#172033;
   font-size:10px
 }
 .advanced-config{
@@ -483,7 +483,7 @@ h1 span{
   align-items:center;
   justify-content:space-between;
   font-size:12px;
-  color:#586b86
+  color:#172033
 }
 .workspace-heading>div{
   display:flex;
@@ -492,13 +492,13 @@ h1 span{
 }
 .workspace-heading small{
   font-size:8px;
-  color:#a8b3c3;
+  color:#172033;
   letter-spacing:1.2px;
   margin-left:5px
 }
 .workspace-heading>span{
   font-size:10px;
-  color:#a3adbc
+  color:#172033
 }
 .dot{
   display:inline-block;
@@ -535,7 +535,7 @@ h1 span{
   justify-content:space-between
 }
 .small-header>span{
-  color:#a2aec0;
+  color:#172033;
   background:#f3f6fa;
   font-size:10px;
   padding:3px 6px;
@@ -577,7 +577,7 @@ h1 span{
 }
 .device-item.selected{
   background:#f2f6ff;
-  border-color:#dbe6fa
+  border-color:#172033
 }
 .device-item>div{
   flex:1;
@@ -594,19 +594,19 @@ h1 span{
 .device-item small{
   display:block;
   font-size:9px;
-  color:#a2acc0;
+  color:#172033;
   margin-top:5px
 }
 .device-item div>span{
   display:block;
   font-size:9px;
-  color:#8b9bb1;
+  color:#172033;
   margin-top:7px
 }
 .device-item b{
   font-weight:400;
   margin:0 7px;
-  color:#c0cada
+  color:#172033
 }
 .device-symbol{
   display:grid;
@@ -619,7 +619,7 @@ h1 span{
 }
 .device-item:not(.selected) .device-symbol{
   background:#f5f7fb;
-  color:#a5b4ca
+  color:#172033
 }
 .selection-dot{
   width:7px;
@@ -643,7 +643,7 @@ h1 span{
 }
 .route-label{
   font-size:9px;
-  color:#a0adbf;
+  color:#172033;
   text-align:left;
   margin-bottom:16px;
   letter-spacing:1px
@@ -652,7 +652,7 @@ h1 span{
   display:block;
   font-size:11px;
   font-weight:500;
-  color:#5d7595
+  color:#172033
 }
 .route-line{
   display:flex;
@@ -678,7 +678,7 @@ h1 span{
 }
 .route-box>small{
   display:block;
-  color:#a3afc1;
+  color:#172033;
   font-size:9px;
   margin-top:6px;
   overflow-wrap:anywhere
@@ -689,16 +689,16 @@ h1 span{
   justify-content:space-between;
   font-size:10px;
   color:#668bc2;
-  border-color:#dbe5f5;
+  border-color:#172033;
   margin-top:17px;
   background:#fff
 }
 .outline-button span{
-  color:#9eb5d7
+  color:#172033
 }
 .unbind{
   margin-top:12px;
-  color:#a9b4c5;
+  color:#172033;
   font-size:9px
 }
 .binding-picker{
@@ -709,7 +709,7 @@ h1 span{
   display:grid;
   gap:7px;
   font-size:10px;
-  color:#8a98ab
+  color:#172033
 }
 .binding-picker select{
   font-size:10px;
@@ -732,12 +732,12 @@ h1 span{
 .list-note{
   font-size:10px;
   line-height:1.9;
-  color:#a4afbf;
+  color:#172033;
   margin:13px 17px 20px
 }
 .list-footer{
   font-size:9px;
-  color:#a8b4c6;
+  color:#172033;
   border-top:1px solid #f0f3f8;
   padding-top:14px;
   margin:auto 16px 0
@@ -771,11 +771,11 @@ h1 span{
 .summary-value>span{
   display:block;
   font-size:9px;
-  color:#94a2b8
+  color:#172033
 }
 .summary-value strong{
   font-size:19px;
-  color:#536b8c;
+  color:#172033;
   display:block;
   font-weight:500;
   margin-top:9px;
@@ -784,7 +784,7 @@ h1 span{
 .summary-value strong small{
   display:inline;
   font-size:8px;
-  color:#adb8c9;
+  color:#172033;
   margin-left:6px;
   font-weight:400
 }
@@ -813,7 +813,7 @@ h1 span{
 .summary-value .draft-label{
   font-size:11px;
   line-height:23px;
-  color:#9aa9c0
+  color:#172033
 }
 .preset-strip{
   display:flex;
@@ -823,18 +823,18 @@ h1 span{
 }
 .preset-strip>span{
   font-size:10px;
-  color:#9ba8bc;
+  color:#172033;
   margin-right:3px
 }
 .preset-strip button{
   font-size:10px;
   background:#fff;
   border-color:#4b5563;
-  color:#8c9bb1;
+  color:#172033;
   padding:5px 9px
 }
 .preset-strip button.active{
-  border-color:#c9dcfa;
+  border-color:#172033;
   background:#f5f9ff;
   color:#6186be
 }
@@ -865,7 +865,7 @@ h1 span{
   border-radius:0;
   padding:11px 0;
   background:transparent;
-  color:#9aa7ba
+  color:#172033
 }
 .register-tabs button.selected{
   color:#5282d7
@@ -885,7 +885,7 @@ h1 span{
   padding:2px 4px;
   border-radius:3px;
   margin-left:4px;
-  color:#a2aec1
+  color:#172033
 }
 .register-tabs .selected small{
   background:#eaf1ff;
@@ -908,7 +908,7 @@ h1 span{
 .identity-editor>summary{
   padding:10px 12px;
   font-size:10px;
-  color:#7f92af;
+  color:#172033;
   list-style:none;
   display:flex;
   gap:8px;
@@ -917,7 +917,7 @@ h1 span{
 .identity-editor>summary:before{
   content:"›";
   font-size:15px;
-  color:#93a8c8;
+  color:#172033;
   transition:transform .15s
 }
 .identity-editor[open]>summary:before{
@@ -926,7 +926,7 @@ h1 span{
 .identity-editor>summary>span{
   margin-left:auto;
   font-size:9px;
-  color:#b0bbcd
+  color:#172033
 }
 .identity-grid{
   padding:0 12px 12px;
@@ -939,7 +939,7 @@ h1 span{
   flex-direction:column;
   gap:6px;
   font-size:10px;
-  color:#8c9cb3
+  color:#172033
 }
 .identity-grid input{
   width:100%;
@@ -947,7 +947,7 @@ h1 span{
 }
 .identity-grid small{
   font-size:8px;
-  color:#a8b7ca
+  color:#172033
 }
 .table-toolbar{
   display:flex;
@@ -965,7 +965,7 @@ h1 span{
   font-size:9px;
   border:0;
   background:none;
-  color:#a6b1c1;
+  color:#172033;
   padding:5px 7px
 }
 .filter-chips .active{
@@ -981,7 +981,7 @@ h1 span{
   border:1px solid #e8edf5;
   border-radius:5px;
   padding:0 8px;
-  color:#a3b0c5
+  color:#172033
 }
 .search-field input{
   border:0;
@@ -993,7 +993,7 @@ h1 span{
 }
 .field-count{
   font-size:10px;
-  color:#a6b1c2
+  color:#172033
 }
 .register-table{
   padding:0 17px 15px
@@ -1006,7 +1006,7 @@ h1 span{
 }
 .register-head{
   background:#f7f9fc;
-  color:#9ba9bf;
+  color:#172033;
   font-size:9px;
   padding:10px 8px;
   border-radius:5px
@@ -1022,10 +1022,10 @@ h1 span{
 }
 .register-row>code{
   font-size:10px;
-  color:#9aadc8
+  color:#172033
 }
 .field-name{
-  color:#687e9d;
+  color:#172033;
   line-height:1.6
 }
 .register-row input,.register-row select{
@@ -1033,12 +1033,12 @@ h1 span{
   height:30px;
   font-size:10px;
   border-color:#4b5563;
-  color:#6982a3;
+  color:#172033;
   padding:4px 7px
 }
 .register-row .register-hex{
   text-align:right;
-  color:#a6b3c7;
+  color:#172033;
   font-size:9px
 }
 .fault-trigger{
@@ -1052,7 +1052,7 @@ h1 span{
   justify-content:space-between;
   gap:5px;
   padding:5px 7px;
-  color:#6982a3;
+  color:#172033;
   font-size:10px
 }
 .fault-trigger>span:first-child{
@@ -1077,7 +1077,7 @@ h1 span{
   display:flex;
   align-items:center;
   font-size:10px;
-  color:#8194b0;
+  color:#172033;
   line-height:1.6;
   padding:5px;
   cursor:pointer
@@ -1095,7 +1095,7 @@ h1 span{
 .register-address small{
   display:block;
   font-size:8px;
-  color:#a8b7cd;
+  color:#172033;
   margin-top:3px
 }
 .ascii-row .field-name,.ascii-row .register-hex{
@@ -1147,7 +1147,7 @@ h1 span{
 }
 .switch-label small{
   font-size:9px;
-  color:#a0adc1
+  color:#172033
 }
 .editor-footer{
   display:flex;
@@ -1162,7 +1162,7 @@ h1 span{
 }
 .editor-footer>span{
   font-size:9px;
-  color:#a0aec2
+  color:#172033
 }
 .dot.amber{
   background:#daba7c
@@ -1183,7 +1183,7 @@ h1 span{
 }
 .empty{
   padding:30px 18px;
-  color:#a1b0c5;
+  color:#172033;
   font-size:11px;
   text-align:center
 }
@@ -1217,7 +1217,7 @@ h1 span{
 .local-chip{
   font-size:8px;
   padding:4px 5px;
-  color:#8a9bb7;
+  color:#172033;
   background:#f3f6fb;
   border-radius:4px;
   white-space:nowrap
@@ -1235,21 +1235,21 @@ h1 span{
   border-radius:6px;
   margin-bottom:17px;
   font-size:10px;
-  color:#8297b8
+  color:#172033
 }
 .packet-route i{
   font-style:normal;
-  color:#b4c3d8
+  color:#172033
 }
 .packet-route strong{
   font-weight:500;
-  color:#617d9e
+  color:#172033
 }
 .packet-row>div{
   display:flex;
   align-items:center;
   gap:7px;
-  color:#8294ae;
+  color:#172033;
   font-size:10px
 }
 .frame-direction{
@@ -1262,17 +1262,17 @@ h1 span{
   background:#eff4fe
 }
 .frame-direction.rx{
-  color:#6da38f;
+  color:#172033;
   background:#edf7f3
 }
 .packet-row small{
   margin-left:auto;
-  color:#acb7c8;
+  color:#172033;
   font-size:8px
 }
 .packet-row>code{
   display:block;
-  color:#7e95b7;
+  color:#172033;
   font-size:11px;
   letter-spacing:.4px;
   line-height:1.9;
@@ -1289,7 +1289,7 @@ h1 span{
   align-items:center;
   justify-content:space-between;
   font-size:8px;
-  color:#a5b3c8;
+  color:#172033;
   margin-top:15px;
   gap:6px
 }
@@ -1313,7 +1313,7 @@ h1 span{
 }
 .packet-topics code{
   font-size:9px;
-  color:#a1b0c6;
+  color:#172033;
   overflow-wrap:anywhere;
   min-width:0
 }
@@ -1326,7 +1326,7 @@ h1 span{
 }
 .activity-total{
   font-size:9px;
-  color:#a9b3c5;
+  color:#172033;
   border:1px solid #e7ecf4;
   border-radius:4px;
   padding:3px 6px
@@ -1351,25 +1351,25 @@ h1 span{
 .activity-row time{
   font-size:9px;
   font-family:Consolas,monospace;
-  color:#b0bed1
+  color:#172033
 }
 .log-kind{
   font-size:8px;
-  color:#90a4c2;
+  color:#172033;
   background:#f3f6fa;
   border-radius:3px;
   padding:2px 4px
 }
 .activity-row p{
   font-size:10px;
-  color:#95a6be;
+  color:#172033;
   line-height:1.9;
   margin-top:6px;
   overflow-wrap:anywhere
 }
 .activity-footer{
   padding:13px 16px;
-  color:#a9b5c7;
+  color:#172033;
   font-size:9px;
   border-top:1px solid #f0f3f8;
   margin-top:8px
@@ -1378,7 +1378,7 @@ h1 span{
   display:flex;
   justify-content:space-between;
   font-size:9px;
-  color:#a9b4c4;
+  color:#172033;
   padding:18px 2px 0
 }
 .page-footer>span:last-child{
@@ -1725,10 +1725,10 @@ h1 span{
 }
 
 
-.early-workbench,.fault-options { --blue:#4179e8; --border:#e6ebf2; --muted:#4b5563; color:#29364c; font-family:Inter,"Segoe UI","Microsoft YaHei",sans-serif; font-size:13px; }
+.early-workbench,.fault-options { --blue:#4179e8; --border:#e6ebf2; --muted:#172033; color:#29364c; font-family:Inter,"Segoe UI","Microsoft YaHei",sans-serif; font-size:13px; }
 .early-workbench { min-width:0; }
 .workbench-title { font-size:20px; margin-bottom:5px; }
-.runtime-feedback { padding:0 18px 12px; color:#7b879a; font-size:10px; line-height:1.8; }
+.runtime-feedback { padding:0 18px 12px; color:#172033; font-size:10px; line-height:1.8; }
 .runtime-feedback .mqtt-error { color:#c14242; white-space:pre-wrap; overflow-wrap:anywhere; }
 .encoding-note { color:#4b5563; font-size:10px; line-height:1.8; margin-top:10px; }
 .preview-controls { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; margin:4px 0 12px; color:#4b5563; font-size:10px; }
