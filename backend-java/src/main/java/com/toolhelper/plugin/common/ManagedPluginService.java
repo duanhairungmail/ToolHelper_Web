@@ -41,6 +41,7 @@ public class ManagedPluginService {
         Map<String, Object> response = new LinkedHashMap<>();
         response.put("pluginId", pluginId); response.put("state", inspection.state());
         response.put("message", inspection.message()); response.put("version", manifest == null ? null : manifest.tag());
+        addInstallationDetails(response, manifest);
         response.put("installRevision", manifest == null ? null : manifest.revision());
         response.put("directory", manifest == null ? store.pluginRoot().toString() : store.current().resolve(manifest.executable()).getParent().toString());
         response.put("platformSupported", processes.platformSupported());
@@ -53,9 +54,11 @@ public class ManagedPluginService {
         return response;
     }
 
+    protected void addInstallationDetails(Map<String, Object> response, InstallManifest manifest) {}
+
     public Map<String, Object> checkUpdate() throws IOException, InterruptedException {
-        ReleaseSelection selection = releases.latest();
         Inspection current = store.inspect();
+        ReleaseSelection selection = releases.latest();
         String result = "AVAILABLE";
         if (current.manifest() != null) {
             int comparison = OfficialReleaseClient.compare(selection.asset().tag(), current.manifest().tag());
@@ -63,7 +66,7 @@ public class ManagedPluginService {
         }
         return Map.of("releaseSelectionId", selection.id(), "latestVersion", selection.asset().tag(),
                 "assetName", selection.asset().name(), "size", selection.asset().size(), "expiresAt", selection.expiresAt(),
-                "compatible", supportedVersions.contains(OfficialReleaseClient.version(selection.asset().tag())), "result", result);
+                "compatible", releases.canInstall(selection.asset()), "result", result);
     }
 
     public synchronized Map<String, Object> mutate(String action, MutationRequest request, String key) throws Exception {
@@ -108,9 +111,6 @@ public class ManagedPluginService {
         } else ensureReady();
         processes.requireDesktop();
         InstallManifest installed = action.equals("OPEN_DIRECTORY") ? store.inspect().manifest() : store.requireInstalled();
-        if (action.equals("CONNECT") && !supportedVersions.contains(OfficialReleaseClient.version(installed.tag()))) {
-            throw new ApiException(422, "PLUGIN_VERSION_UNVERIFIED", "该安装版本尚未列入连接适配范围");
-        }
         TaskRecord task = tasks.claim(pluginId, action, key, fingerprint);
         TaskRecord result = tasks.execute(task.taskId(), () -> {
             tasks.progress(task.taskId(), "DISPATCHING", 0, null, "正在提交本机请求");

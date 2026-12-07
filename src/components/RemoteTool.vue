@@ -66,7 +66,7 @@ function connect() {
         <button class="btn btn-primary top-gap" type="submit">外挂连接</button>
       </fieldset>
     </form>
-    <p class="muted">接口返回表示已提交连接请求，实际远程连接和认证结果请查看 electerm。当前适配版本：{{ snapshot?.supportedVersions?.join('、') || '查询中' }}；四协议真实服务验收待完成。</p>
+    <p class="muted">连接请求提交后，请在 electerm 中查看连接结果或完成认证。</p>
   </BasePanel>
   <LogDrawer v-model:expanded="expanded" :lines="lines" @clear="clear" />
 </template>

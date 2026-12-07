@@ -19,17 +19,31 @@ class OfficialDbxArchiveAcceptanceTest {
     @TempDir Path root;
     @Test void verifiesOfficialArchiveLayoutMarkerMetadataAndExecutableHash() throws Exception {
         Path archive = Path.of(System.getProperty("toolhelper.dbx.archive"));
-        String sha = "e1fa98463fa89b647f9358ed944d6e1924cee9b2c754c54926de443f722b50a9";
-        assertEquals(45_910_741L, Files.size(archive)); assertEquals(sha, SecurePaths.sha256(archive));
-        var props = new ToolHelperProperties(root.toString(), List.of(), List.of("5.12.6"), 512L << 20, 2L << 30, 1L << 30, 30000, 24, 2L << 30, 7, 1000);
+        var fixture = switch (archive.getFileName().toString()) {
+            case "DBX_0.6.72_x64-portable.zip" -> new OfficialPackage("v0.6.72", "0.6.72-beta.20261119.2", 45_910_741L,
+                    "e1fa98463fa89b647f9358ed944d6e1924cee9b2c754c54926de443f722b50a9",
+                    "f658f6fa855f72bacf0920083fd1f740f24e6eb5900227de9fc2cd519ade8465");
+            case "DBX_0.6.77_x64-portable.zip" -> new OfficialPackage("v0.6.77", "0.6.77-beta.20261201.1", 46_657_322L,
+                    "2c379701ecac6fb20e7de25e966b94e02de8a38f6f5d906134a44fb767653ac1",
+                    "bb1ed478f3a4e780fc44fb1090a392251158d653e34eb097e5069b71b099ac0a");
+            default -> throw new IllegalArgumentException("没有对应的官方包验收记录：" + archive.getFileName());
+        };
+        assertEquals(fixture.size(), Files.size(archive));
+        assertEquals(fixture.sha(), SecurePaths.sha256(archive));
+        String name = archive.getFileName().toString();
+        var props = new ToolHelperProperties(root.toString(), List.of(), 512L << 20, 2L << 30, 1L << 30, 30000, 24, 2L << 30, 7, 1000);
         try (var data = new LocalDataRoot(props)) {
             var store = new DbxInstallationStore(props, new JsonFiles(new JsonMapper()), data);
-            var files = new ArchiveExtractor(props).extract(archive, "DBX_0.6.72_x64-portable.zip", store.current().resolve("app"));
-            var manifest = store.makeCandidate(store.current(), new Asset(1, "v0.6.72", 2, "DBX_0.6.72_x64-portable.zip", Files.size(archive), sha, "https://github.com/t8y2/dbx/releases/download/v0.6.72/DBX_0.6.72_x64-portable.zip"), files);
+            var files = new ArchiveExtractor(props).extract(archive, name, store.current().resolve("app"));
+            var manifest = store.makeCandidate(store.current(), new Asset(1, fixture.tag(), 2, name, fixture.size(), fixture.sha(),
+                    "https://github.com/t8y2/dbx/releases/download/" + fixture.tag() + "/" + name), files);
             store.verifyOwnedFiles(manifest);
-            assertEquals("f658f6fa855f72bacf0920083fd1f740f24e6eb5900227de9fc2cd519ade8465", SecurePaths.sha256(store.executable(manifest)));
+            assertEquals(fixture.exeSha(), SecurePaths.sha256(store.executable(manifest)));
+            assertEquals(fixture.build(), store.requireInstalled().packageVersion());
             assertEquals(0, Files.size(store.current().resolve("app/portable.dbx")));
             assertFalse(Files.exists(store.current().resolve("app/data")));
         }
     }
+
+    private record OfficialPackage(String tag, String build, long size, String sha, String exeSha) {}
 }

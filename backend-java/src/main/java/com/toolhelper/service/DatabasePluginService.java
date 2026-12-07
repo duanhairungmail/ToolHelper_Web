@@ -4,6 +4,7 @@ import com.toolhelper.config.*;
 import com.toolhelper.plugin.common.*;
 import com.toolhelper.plugin.dbx.*;
 import com.toolhelper.plugin.electerm.ArchiveExtractor;
+import com.toolhelper.plugin.electerm.PluginModels.InstallManifest;
 import com.toolhelper.support.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
@@ -27,18 +28,10 @@ public class DatabasePluginService extends ManagedPluginService {
         new SecureRandom().nextBytes(fingerprintKey);
     }
 
-    @Override public synchronized Map<String, Object> status() throws java.io.IOException {
-        Map<String, Object> result = super.status();
-        result.put("packageVersion", result.get("version") == null ? null : DbxInstallationStore.packageVersion((String) result.get("version")));
-        result.put("supportedTypes", List.of("MYSQL", "POSTGRESQL"));
-        result.put("userDataDirectory", store.current().resolve("app/data").toString());
-        return result;
-    }
-
-    @Override public Map<String, Object> checkUpdate() throws java.io.IOException, InterruptedException {
-        Map<String, Object> result = new LinkedHashMap<>(super.checkUpdate());
-        result.put("packageVersion", DbxInstallationStore.packageVersion((String) result.get("latestVersion")));
-        return result;
+    @Override protected void addInstallationDetails(Map<String, Object> response, InstallManifest manifest) {
+        response.put("packageVersion", DbxInstallationStore.installedPackageVersion(manifest));
+        response.put("supportedTypes", List.of("MYSQL", "POSTGRESQL"));
+        response.put("userDataDirectory", store.current().resolve("app/data").toString());
     }
 
     public synchronized Map<String, Object> connect(ConnectionRequest request, String key) throws Exception {

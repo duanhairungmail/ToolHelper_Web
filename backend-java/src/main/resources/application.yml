@@ -19,11 +19,11 @@ toolhelper:
   allowed-origins:
     - http://127.0.0.1:5173
     - http://localhost:5173
-  supported-versions:
-    - 5.12.6
   dbx:
+    # 带参连接适配名单；下载和更新始终检查官方最新正式版。
     supported-versions:
       - 0.6.72
+      - 0.6.77
   max-download-bytes: 536870912
   max-extracted-bytes: 2147483648
   max-entry-bytes: 1073741824

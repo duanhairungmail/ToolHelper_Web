@@ -22,11 +22,11 @@ class DbxInstallationStoreTest {
         for (String file : FILES) Files.writeString(app.resolve(file), file.equals("portable.dbx") ? "" : "fixture");
         new JsonFiles(mapper).write(app.resolve("portable-update.json"), Map.of("schema_version", 1, "version", version, "arch", "x64", "executable", "DBX.exe", "executable_sha256", SecurePaths.sha256(app.resolve("DBX.exe"))));
     }
-    @Test void requiresExactLayoutAndPackageVersionAndDetectsExternalUpdate() throws Exception {
+    @Test void requiresExactLayoutAndMatchingPackageVersionAndDetectsExternalUpdate() throws Exception {
         var props = ToolHelperProperties.forTests(root);
         try (var data = new LocalDataRoot(props)) {
             var store = new DbxInstallationStore(props, new JsonFiles(mapper), data);
-            fixture(store.current(), "0.6.72");
+            fixture(store.current(), "0.6.71-beta.20261119.2");
             assertEquals("PLUGIN_LAYOUT_UNSUPPORTED", assertThrows(ApiException.class, () -> store.makeCandidate(store.current(), asset, FILES)).code());
             fixture(store.current(), "0.6.72-beta.20261119.2");
             var manifest = store.makeCandidate(store.current(), asset, FILES);

@@ -212,7 +212,7 @@ POST 要求 `Content-Type: application/json`、16～128 位 `[A-Za-z0-9_-]` 格�
 
 ## 5. electerm 版本与连接适配
 
-首期适配白名单为 **5.12.6**。官方发行查询每次选择精确的 Windows x64 portable 资产，默认要求 GitHub 提供 SHA-256；缺失、歧义、不支持版本或校验失败均停止，不切换未知镜像、不忽略 TLS。
+首次下载、卸载后重装和插件更新都使用 `electerm/electerm` 的 `/releases/latest`。只接受唯一、与发行标签对应的 Windows x64 便携包（`.tar.gz` 或 `.zip`），要求有 GitHub 官方 SHA-256。下载校验和安全解压通过后才切换安装。最新版缺包或校验失败时保留当前安装和数据，不退回旧版。
 
 2026-11-23 已核实官方 tag `v5.12.6`，源码 commit `67048909b11a9f66b0ef7580166358c5aedc0d03`；安装包 `electerm-5.12.6-win-x64-portable.tar.gz`，152677808 字节，SHA-256：
 
@@ -226,7 +226,7 @@ POST 要求 `Content-Type: application/json`、16～128 位 `[A-Za-z0-9_-]` 格�
 
 该发行版存在跨安装单实例转交：发现其他 electerm 进程时拒绝发起连接；新实例启动后的 10 秒内拒绝转交第二个连接请求。10 秒只是保守防误发窗口，不是“窗口已就绪”的确认；进程观察也不能提供绝对的 GUI/会话就绪证明。
 
-未来官方版本更新时不会绕过白名单安装。应先核对该版本源码、包结构、数据迁移和四协议实测，再修改 `supported-versions`；仅改配置不能视为完成适配。
+网页带参连接使用本服务管理的当前 electerm 安装，不按版本号设名单。已核对官方 `v5.12.6` 和 `v6.3.6` 的参数入口；后续发行版只要保留上述 CLI 参数，就可继续接收网页提交的请求。`CONNECTION_REQUESTED` 表示 Java 已提交请求，实际会话及认证结果以 electerm 为准。
 
 ## 6. 验证与待验收
 
@@ -259,7 +259,7 @@ mvn -f backend-java/pom.xml `
 
 **尚不能标记为完成的验收：**真实 electerm GUI 启动/目录打开，SSH/SFTP/RDP/VNC 各协议使用实际服务、非默认端口、IPv6/域用户名的连接，首次认证/已有凭据、单实例转交、窗口就绪后再次连接，以及真实 GUI 生成的数据在升级后的可用性。当前没有用户提供的测试目标或凭据，不能把参数和源码验证写成真实连接成功。
 
-建议在专用测试目录中安装，通过用户授权的四种测试服务逐项验收；更新验收还需两个已适配发行版。本轮未执行真实用户安装的卸载、系统配置变更或远程推送。
+建议在专用测试目录中安装，通过用户授权的四种测试服务逐项验收；更新验收还需核对两个官方发行版之间的升级和数据迁移。本轮未执行真实用户安装的卸载、系统配置变更或远程推送。
 
 ## 7. 阶段 2：DBX 数据库外挂
 
@@ -279,14 +279,11 @@ electerm 保留原接口，由薄适配器复用公共能力。任务新增 `plu
 
 ### 官方便携包与数据目录
 
-适配仓库 `t8y2/dbx`，白名单发行版本 `0.6.72`，只选择 `DBX_0.6.72_x64-portable.zip`，拒绝同名前缀的 `.zip.sig`。2026-11-23 实际通过 Java 下载并校验的 ZIP：
+首次下载、卸载后重装和更新都通过 `t8y2/dbx` 的 `/releases/latest` 选择官方最新正式版。只接受与发行标签对应的 `DBX_<版本>_x64-portable.zip`，要求有官方 SHA-256；不接受 `.zip.sig`、安装器或其他架构。最新版缺包、摘要缺失或解包校验失败时报告原因，保留当前安装。
 
-```text
-大小：45,910,741 字节
-SHA-256：e1fa98463fa89b647f9358ed944d6e1924cee9b2c754c54926de443f722b50a9
-```
+包内须包含五个平铺文件：`DBX.exe`、空的 `portable.dbx`、`portable-update.json`、`LICENSE`、`README.md`。更新器元数据须声明 schema 1、x64 和 `DBX.exe`，可执行文件 SHA-256 须一致。包内版本须等于发行标签的数字部分，或是同一个版本号加官方 `-beta.日期.构建号` 后缀，已用 `v0.6.72` 和 `v0.6.77` 实包验证。确认下载时显示发行标签，通过解包校验后才记录并显示实际包内版本。
 
-包内是五个平铺文件：`DBX.exe`、`portable.dbx`、`portable-update.json`、`LICENSE`、`README.md`。实际 metadata 版本与 EXE FileVersion/ProductVersion 为 **`0.6.72-beta.20261119.2`**，与发行 tag `v0.6.72` 不同。代码采用精确映射并校验 metadata 与 EXE 摘要，状态与安装确认同时展示发行版本和包内版本；不通过忽略 beta 后缀接受未知包。
+`toolhelper.dbx.supported-versions` 仅限制带参连接，安装与普通启动不受此名单影响。当前名单包含 `v0.6.72` 和 `v0.6.77`，真实数据库连接效果仍需在 DBX 中确认。
 
 ```text
 <dataRoot>/
@@ -294,7 +291,7 @@ SHA-256：e1fa98463fa89b647f9358ed944d6e1924cee9b2c754c54926de443f722b50a9
 ├─ plugins/electerm/               # 保持阶段 1 布局
 ├─ plugins/dbx/
 │  ├─ current/
-│  │  ├─ install.json              # 标识、修订、包文件清单与摘要
+│  │  ├─ install.json              # 标识、修订、包内版本、文件清单与摘要
 │  │  └─ app/
 │  │     ├─ DBX.exe / portable.dbx / portable-update.json / LICENSE / README.md
 │  │     └─ data/                  # DBX 完整便携数据
@@ -320,7 +317,7 @@ SHA-256：e1fa98463fa89b647f9358ed944d6e1924cee9b2c754c54926de443f722b50a9
 | 方法 | `/api/v1` 下路径 | 请求/行为 |
 | --- | --- | --- |
 | GET | `/plugins/dbx` | 状态、发行版本、`packageVersion`、目录、进程观察、当前任务 |
-| GET | `/plugins/dbx/update-check` | 官方候选、实际包版本、兼容性、限时选择 ID |
+| GET | `/plugins/dbx/update-check` | 查询官方最新正式版。返回候选发行标签、包大小、安装资格和限时选择 ID；包内版本在下载后校验。 |
 | POST | `/plugins/dbx/install` | `releaseSelectionId`；返回后台任务 |
 | POST | `/plugins/dbx/update` | `releaseSelectionId`、`expectedInstallRevision`、`confirmed:true` |
 | POST | `/plugins/dbx/uninstall` | `expectedInstallRevision`、`confirmed:true` |

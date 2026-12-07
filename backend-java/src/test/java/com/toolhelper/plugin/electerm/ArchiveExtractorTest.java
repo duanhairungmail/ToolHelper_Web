@@ -53,7 +53,7 @@ class ArchiveExtractorTest {
     }
     @Test void enforcesActualUncompressedQuota() throws Exception {
         var normal = ToolHelperProperties.forTests(root);
-        var limited = new ToolHelperProperties(root.toString(), normal.allowedOrigins(), normal.supportedVersions(),
+        var limited = new ToolHelperProperties(root.toString(), normal.allowedOrigins(),
                 10000, 4, 4, 10, 4, 1000, 7, 100);
         assertThrows(ApiException.class, () -> new ArchiveExtractor(limited).extract(zip("one", "two"), "x.zip", target()));
     }

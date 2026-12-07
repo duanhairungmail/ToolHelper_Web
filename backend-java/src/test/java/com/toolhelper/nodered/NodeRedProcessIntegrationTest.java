@@ -18,7 +18,7 @@ class NodeRedProcessIntegrationTest {
     @TempDir Path root;
     @Test void independentlyInstallsStartsAuthenticatesAndStopsTheRealHost() throws Exception {
         var defaults = ToolHelperProperties.forTests(root);
-        var properties = new ToolHelperProperties(root.toString(), defaults.allowedOrigins(), defaults.supportedVersions(),
+        var properties = new ToolHelperProperties(root.toString(), defaults.allowedOrigins(),
                 536870912, 2147483648L, 1073741824, 30000, 24, 2147483648L, 7, 1000);
         var mapper = new JsonMapper(); var json = new JsonFiles(mapper);
         try (LocalDataRoot data = new LocalDataRoot(properties)) {

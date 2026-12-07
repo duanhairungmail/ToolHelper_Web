@@ -91,7 +91,7 @@ class PluginIsolationTest {
             }
         }) {
             var remote = new ReleaseClient(props, mapper, downloads);
-            var dbx = new DbxReleaseClient(props, new DbxProperties(List.of("0.6.72")), mapper, downloads);
+            var dbx = new DbxReleaseClient(props, mapper, downloads);
             var a = remote.latest(); var b = dbx.latest();
             remote.latest(); dbx.latest(); assertEquals(2, requests.size());
             assertEquals("RELEASE_SELECTION_EXPIRED", assertThrows(ApiException.class, () -> remote.selected(b.id())).code());
@@ -109,7 +109,7 @@ class PluginIsolationTest {
         when(http.send(any(HttpRequest.class), org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<InputStream>>any())).thenReturn(response);
         try (var downloads = new OfficialDownloadClient(props, http, Clock.systemUTC())) {
             var remote = new ReleaseClient(props, mapper, downloads);
-            var dbx = new DbxReleaseClient(props, new DbxProperties(List.of("0.6.72")), mapper, downloads);
+            var dbx = new DbxReleaseClient(props, mapper, downloads);
             assertEquals("GITHUB_RATE_LIMITED", assertThrows(ApiException.class, remote::latest).code());
             assertEquals("GITHUB_RATE_LIMITED", assertThrows(ApiException.class, dbx::latest).code());
             verify(http, times(1)).send(any(HttpRequest.class), org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<InputStream>>any());

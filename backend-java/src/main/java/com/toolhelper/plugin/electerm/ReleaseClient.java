@@ -16,7 +16,8 @@ public class ReleaseClient extends OfficialReleaseClient {
     public ReleaseClient(ToolHelperProperties properties, JsonMapper json) { this(properties, json, new OfficialDownloadClient(properties), Clock.systemUTC(), true); }
     ReleaseClient(ToolHelperProperties properties, JsonMapper json, HttpClient http, Clock clock) { this(properties, json, new OfficialDownloadClient(properties, http, clock), clock, true); }
     private ReleaseClient(ToolHelperProperties properties, JsonMapper json, OfficialDownloadClient downloads, Clock clock, boolean owns) {
-        super(properties, json, downloads, clock, owns, "electerm/electerm", properties.supportedVersions(), value -> {
+        // 安装资格由官方便携包及其校验结果决定，不固定发行标签。
+        super(properties, json, downloads, clock, owns, "electerm/electerm", version -> true, value -> {
             String[] parts = value.split(":", 2);
             return parts[1].equals("electerm-" + parts[0] + "-win-x64-portable.tar.gz") || parts[1].equals("electerm-" + parts[0] + "-win-x64-portable.zip");
         });

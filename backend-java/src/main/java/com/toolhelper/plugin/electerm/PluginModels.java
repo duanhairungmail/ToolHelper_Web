@@ -15,12 +15,13 @@ public final class PluginModels {
     public record InstallManifest(String pluginId, long releaseId, String tag, long assetId,
                                   String assetName, String sha256, String executable,
                                   String userData, String layout, String revision,
-                                  Instant installedAt, List<String> packageFiles, Map<String, String> packageHashes) {
+                                  Instant installedAt, List<String> packageFiles, Map<String, String> packageHashes,
+                                  String packageVersion) {
         public InstallManifest(String pluginId, long releaseId, String tag, long assetId,
                 String assetName, String sha256, String executable, String userData, String layout,
                 String revision, Instant installedAt, List<String> packageFiles) {
             this(pluginId, releaseId, tag, assetId, assetName, sha256, executable, userData, layout,
-                    revision, installedAt, packageFiles, null);
+                    revision, installedAt, packageFiles, null, null);
         }
     }
     public record Inspection(String state, InstallManifest manifest, String message) {}

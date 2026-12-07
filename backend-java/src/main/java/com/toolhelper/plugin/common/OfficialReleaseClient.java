@@ -10,16 +10,17 @@ import java.nio.file.*;
 import java.time.*;
 import java.util.*;
 import java.util.function.BiConsumer;
+import java.util.function.Predicate;
 import java.util.regex.Pattern;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import static com.toolhelper.plugin.electerm.PluginModels.*;
 
-/** 仓库级发行缓存、资产选择和兼容白名单；不接受前端提供下载地址。 */
+/** 仓库级发行缓存、资产选择和安装策略；不接受前端提供下载地址。 */
 public class OfficialReleaseClient implements AutoCloseable {
     private final String repository;
-    private final java.util.function.Predicate<String> assetName;
-    private final List<String> supportedVersions;
+    private final Predicate<String> assetName;
+    private final Predicate<String> installableVersion;
     private final ToolHelperProperties properties;
     private final JsonMapper json;
     private final OfficialDownloadClient downloads;
@@ -30,17 +31,14 @@ public class OfficialReleaseClient implements AutoCloseable {
     private Asset cached;
     private Instant cachedAt = Instant.EPOCH;
     protected OfficialReleaseClient(ToolHelperProperties properties, JsonMapper json, OfficialDownloadClient downloads,
-            Clock clock, boolean ownsDownloads, String repository, List<String> versions, java.util.function.Predicate<String> assetName) {
+            Clock clock, boolean ownsDownloads, String repository, Predicate<String> installableVersion, Predicate<String> assetName) {
         this.properties = properties; this.json = json; this.downloads = downloads; this.clock = clock;
-        this.ownsDownloads = ownsDownloads; this.repository = repository; this.supportedVersions = List.copyOf(versions); this.assetName = assetName;
+        this.ownsDownloads = ownsDownloads; this.repository = repository; this.installableVersion = installableVersion; this.assetName = assetName;
     }
-    /**
-     * 查询最新正式发行版，并为本次选择生成一个有效期为 15 分钟的 ID。
-     * synchronized 保护缓存和选择记录，避免并发请求重复刷新或修改同一个 HashMap。
-     */
+    /** 查询最新正式发行版，并为本次选择生成一个有效期为 15 分钟的 ID。 */
     public synchronized ReleaseSelection latest() throws IOException, InterruptedException {
         Instant now = clock.instant();
-        // 发行信息缓存 60 秒，减少反复点击检查版本时对 GitHub API 的请求。
+        // 缓存官方发行信息 60 秒，避免反复点击消耗 GitHub API 配额。
         if (cached == null || cachedAt.plusSeconds(60).isBefore(now)) {
             cached = select(json.readTree(downloads.metadata(URI.create("https://api.github.com/repos/" + repository + "/releases/latest"))));
             cachedAt = now;
@@ -53,14 +51,18 @@ public class OfficialReleaseClient implements AutoCloseable {
         return selection;
     }
 
-    /** 根据选择 ID 取回安装包，并确认该版本已列入连接适配白名单。 */
+    public boolean canInstall(Asset asset) {
+        return installableVersion.test(version(asset.tag()));
+    }
+
+    /** 根据选择 ID 取回安装包，并执行对应插件的安装策略。 */
     public synchronized Asset selected(String id) {
         ReleaseSelection selection = selections.get(id);
         if (selection == null || selection.expiresAt().isBefore(clock.instant())) {
             throw new ApiException(409, "RELEASE_SELECTION_EXPIRED", "发行选择已过期，请重新检查版本");
         }
         Asset asset = selection.asset();
-        if (!supportedVersions.contains(version(asset.tag()))) {
+        if (!canInstall(asset)) {
             throw new ApiException(422, "PLUGIN_VERSION_UNVERIFIED", "该发行版尚未列入连接适配版本，保留当前安装");
         }
         return asset;
@@ -92,7 +94,7 @@ public class OfficialReleaseClient implements AutoCloseable {
         String url = asset.path("browser_download_url").asText("");
         URI uri = URI.create(url);
         OfficialDownloadClient.validateUrl(uri);
-        // 初始资产地址还必须属于 electerm 官方仓库；后续跳转则由 open() 检查域名。
+        // 初始资产地址必须属于对应插件的官方仓库；后续跳转由下载客户端检查域名。
         if (!uri.getHost().equals("github.com") || !uri.getPath().startsWith("/" + repository + "/releases/download/")) {
             throw new ApiException(422, "ASSET_URL_UNTRUSTED", "资产下载来源不符合官方仓库限制");
         }

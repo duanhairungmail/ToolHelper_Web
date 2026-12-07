@@ -22,7 +22,7 @@ class ToolHelperPropertiesTest {
 
     private static ToolHelperProperties properties(String root) {
         return new ToolHelperProperties(root, List.of("http://127.0.0.1:5173"),
-                List.of("5.12.6"), 4_000_000, 8_000_000, 4_000_000,
+                4_000_000, 8_000_000, 4_000_000,
                 1000, 12, 4_000_000, 7, 1000);
     }
 }

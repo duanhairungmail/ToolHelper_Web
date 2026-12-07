@@ -6,7 +6,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties("toolhelper")
 public record ToolHelperProperties(
-        String dataRoot, List<String> allowedOrigins, List<String> supportedVersions,
+        String dataRoot, List<String> allowedOrigins,
         long maxDownloadBytes, long maxExtractedBytes, long maxEntryBytes,
         int maxArchiveEntries, int maxPathDepth, long maxUserDataBytes,
         int taskRetentionDays, int maxTaskRecords) {
@@ -18,7 +18,6 @@ public record ToolHelperProperties(
             throw new IllegalArgumentException("文件配额和任务保留参数必须大于零");
         }
         allowedOrigins = List.copyOf(allowedOrigins);
-        supportedVersions = List.copyOf(supportedVersions);
     }
 
     public Path root() {
@@ -31,7 +30,7 @@ public record ToolHelperProperties(
 
     public static ToolHelperProperties forTests(Path root) {
         return new ToolHelperProperties(root.toString(), List.of("http://127.0.0.1:5173"),
-                List.of("5.12.6"), 4_000_000, 8_000_000, 4_000_000,
+                4_000_000, 8_000_000, 4_000_000,
                 1000, 12, 4_000_000, 7, 1000);
     }
 }

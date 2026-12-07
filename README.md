@@ -36,7 +36,7 @@
 
 | 工具 | 路由 | 当前实现 |
 | --- | --- | --- |
-| 远程外挂连接 | `/tools/remote` | Java 插件管理、真实状态与任务轮询、四协议参数传递；当前适配 electerm 5.12.6，真实协议连接待验收 |
+| 远程外挂连接 | `/tools/remote` | Java 插件管理、真实状态与任务轮询、四协议参数传递；下载和更新跟随 electerm 官方最新正式版，安装后可直接提交带参连接 |
 | 数据库外挂连接 | `/tools/database` | Java 管理 DBX 下载、启动、更新、删除、打开目录；MySQL/PostgreSQL 带参连接，密码显式选择本次传递 |
 | 极早期接口验证 | `/tools/api` | Java 登录、固定接口串行验证、全量设备ID/MQTT主题查询、Cron自动检测、清空日志、当前表格xlsx/docx导出；不建立MQTT订阅连接 |
 | 极早期协议模拟 | `/tools/early-modbus-mqtt` | 三栏工作台：设备路由、数据编辑、报文预览与活动；Java 连接 MQTT 3.1.1 TCP Broker，多网关按绑定设备应答 FC 01/03/04；操作说明见 backend-java/README.md |
@@ -86,7 +86,7 @@ mvn -f backend-java/pom.xml spring-boot:run
 
 密码默认不传，DBX 可能继续要求认证。勾选“本次传递密码”后，密码随本次连接发给 DBX，发起时清空表单，不自动重试、不写入浏览器存储。**密码会进入 DBX 进程命令行，本机有权限的程序可能读取，URI 编码不是加密。** 不接受该限制时，请在 DBX 中完成认证。
 
-当前 DBX 适配发行 tag `v0.6.72`，已校验官方便携包的实际版本为 `0.6.72-beta.20261119.2`；界面同时展示两者。更新或删除前需要退出 DBX，完整 `data`（包括存在时的密钥文件）会保留。版本白名单不代表未来任意发行包已经兼容。
+下载和更新 DBX 都使用 [GitHub 官方最新正式版](https://github.com/t8y2/dbx/releases/latest)的 Windows x64 便携 ZIP。通过官方 SHA-256 和包内结构校验后才安装；最新版缺包或校验失败会提示原因。安装后界面同时显示发行标签和包内版本。更新或删除前需要退出 DBX，完整 `data`（包括存在时的密钥文件）会保留。未来版本的带参连接仍需单独核对。
 
 插件、下载暂存、任务和日志默认保存在本项目的 `.runtime/local-data/`，日志为 `.runtime/local-data/logs/service.log`。VS Code 和 Maven 启动使用项目根目录作为工作目录；JAR 命令也需在项目根目录执行。
 

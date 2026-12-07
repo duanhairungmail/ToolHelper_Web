@@ -7,16 +7,29 @@ import java.io.IOException;
 import java.nio.file.*;
 import java.time.Instant;
 import java.util.*;
+import java.util.regex.Pattern;
 import org.springframework.stereotype.Component;
 import static com.toolhelper.plugin.electerm.PluginModels.*;
 
-/** DBX v0.6.72 根目录平铺便携包；完整 data 由公共事务整体保留。 */
+/** DBX 根目录平铺便携包；完整 data 由公共事务整体保留。 */
 @Component
 public class DbxInstallationStore extends ManagedInstallationStore {
     private static final Set<String> PACKAGE_FILES = Set.of("DBX.exe", "portable.dbx", "portable-update.json", "LICENSE", "README.md");
-    // 官方 v0.6.72 实包的声明版本与 tag 不同，精确记录实测对应关系，不能宽松忽略后缀。
-    private static final Map<String, String> PACKAGE_VERSIONS = Map.of("0.6.72", "0.6.72-beta.20261119.2");
-    public static String packageVersion(String tag) { return PACKAGE_VERSIONS.get(OfficialReleaseClient.version(tag)); }
+    private static final Pattern BUILD_SUFFIX = Pattern.compile("-beta\\.[0-9]{8}\\.[1-9][0-9]*");
+
+    public static String installedPackageVersion(InstallManifest manifest) {
+        if (manifest == null) return null;
+        if (manifest.packageVersion() != null) return manifest.packageVersion();
+        // 旧清单没有 packageVersion；v0.6.72 只曾接受这个已校验的构建。
+        return "0.6.72".equals(OfficialReleaseClient.version(manifest.tag())) ? "0.6.72-beta.20261119.2" : null;
+    }
+
+    private static boolean matchesRelease(String tag, String build) {
+        String release = OfficialReleaseClient.version(tag);
+        // GitHub 正式发行可复用同版本构建，例如 v0.6.77 的 0.6.77-beta.20261201.1。
+        return build.equals(release) || (build.startsWith(release + "-")
+                && BUILD_SUFFIX.matcher(build.substring(release.length())).matches());
+    }
 
     public DbxInstallationStore(ToolHelperProperties properties, JsonFiles json, LocalDataRoot root) throws IOException {
         super(properties, json, root, false, "dbx", "dbx-portable-v1");
@@ -25,6 +38,7 @@ public class DbxInstallationStore extends ManagedInstallationStore {
     @Override protected void validateLayout(Path installation, InstallManifest manifest, Set<String> inventory) throws IOException {
         if (!"app/DBX.exe".equals(manifest.executable()) || !"app/data".equals(manifest.userData())
                 || !new HashSet<>(manifest.packageFiles()).equals(PACKAGE_FILES)
+                || (manifest.packageVersion() != null && !matchesRelease(manifest.tag(), manifest.packageVersion()))
                 || manifest.packageHashes() == null || !manifest.packageHashes().keySet().equals(PACKAGE_FILES)) {
             throw new IOException("DBX 便携布局或文件摘要清单不正确");
         }
@@ -41,17 +55,18 @@ public class DbxInstallationStore extends ManagedInstallationStore {
         }
         Path app = candidate.resolve("app");
         var metadata = json.read(app.resolve("portable-update.json"), tools.jackson.databind.JsonNode.class);
-        if (metadata.path("schema_version").asInt() != 1 || !"x64".equals(metadata.path("arch").asText())
-                || !metadata.path("version").asText().equals(packageVersion(asset.tag()))
+        String build = metadata.path("version").asText();
+        if (Files.size(app.resolve("portable.dbx")) != 0 || metadata.path("schema_version").asInt() != 1 || !"x64".equals(metadata.path("arch").asText())
+                || !matchesRelease(asset.tag(), build)
                 || !"DBX.exe".equals(metadata.path("executable").asText())
                 || !SecurePaths.sha256(app.resolve("DBX.exe")).equals(metadata.path("executable_sha256").asText())) {
-            throw new ApiException(422, "PLUGIN_LAYOUT_UNSUPPORTED", "DBX 包内版本、架构或 EXE 摘要不符");
+            throw new ApiException(422, "PLUGIN_LAYOUT_UNSUPPORTED", "DBX 便携标记、包内版本、架构或 EXE 摘要不符");
         }
         Map<String, String> hashes = new LinkedHashMap<>();
         for (String file : files) hashes.put(file, SecurePaths.sha256(relative(app, file)));
         InstallManifest manifest = new InstallManifest("dbx", asset.releaseId(), asset.tag(), asset.assetId(),
                 asset.name(), asset.sha256(), "app/DBX.exe", "app/data", "dbx-portable-v1",
-                UUID.randomUUID().toString(), Instant.now(), List.copyOf(files), Map.copyOf(hashes));
+                UUID.randomUUID().toString(), Instant.now(), List.copyOf(files), Map.copyOf(hashes), build);
         json.write(candidate.resolve("install.json"), manifest);
         readManifest(candidate);
         return manifest;

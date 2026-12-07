@@ -90,3 +90,22 @@ test('页面离开后，版本检查不会继续触发确认或安装', async ()
   await operation
   assert.equal(mutations, 0)
 })
+
+test('更新 electerm 时不因旧版本名单提示手动连接', async () => {
+  const previous = globalThis.window
+  const confirmations = []
+  const mutations = []
+  globalThis.window = { confirm: (message) => { confirmations.push(message); return true } }
+  const vm = mount({
+    status: async () => ({ ...installed, supportedVersions: ['5.12.6'] }),
+    checkUpdate: async () => ({ compatible: true, result: 'AVAILABLE', latestVersion: 'v6.3.6', size: 1024, releaseSelectionId: 'latest' }),
+    mutate: async (operation, body) => { mutations.push({ operation, body }); return { message: '完成' } }
+  })
+  try {
+    await settle()
+    await vm.state.perform('update')
+    assert.match(confirmations[0], /electerm v6\.3\.6/)
+    assert.doesNotMatch(confirmations[0], /尚未适配|手动连接/)
+    assert.deepEqual(mutations, [{ operation: 'update', body: { releaseSelectionId: 'latest', expectedInstallRevision: 'revision', confirmed: true } }])
+  } finally { vm.unmount(); globalThis.window = previous }
+})
