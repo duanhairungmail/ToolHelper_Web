@@ -7,7 +7,7 @@
   font-weight:400;
   --accent:#377bcb;
   --line:#e6ebf2;
-  --muted:#8a96a9;
+  --muted:#65748a;
   --green:#25967a;
   --amber:#b47a2c;
   --border:#e1e7ee;
@@ -258,7 +258,7 @@ h2,h3,p {
   display:flex;
   align-items:center;
   justify-content:space-between;
-  color:#939daa;
+  color:#68778a;
   font-size:11px
 }
 .nav-heading span:last-child {
@@ -278,7 +278,7 @@ h2,h3,p {
   margin-bottom:5px;
   min-height:66px;
   padding:10px;
-  color:#939daa
+  color:#68778a
 }
 .feature-link>.feature-icon {
   color:#a1abb8;
@@ -1742,7 +1742,7 @@ em {
 .task-actions summary { cursor:pointer; }
 .task-actions details p { margin-top:7px; }
 .impacts { padding-left:17px; margin:9px 0 0; font-size:11px; color:#9e8965; line-height:1.9; }
-.service-action { margin:12px 0; font-size:11px; color:#8794a7; line-height:1.8; }
+.service-action { margin:12px 0; font-size:11px; color:#68778a; line-height:1.8; }
 .command-details details { margin-top:14px; }
 .file-content { padding:14px; border-radius:6px; background:#f6f8fb; color:#738296; white-space:pre-wrap; overflow-wrap:anywhere; max-height:320px; overflow:auto; font:11px/1.8 var(--font-mono); }
 .activation-task-status { display:flex; justify-content:space-between; align-items:center; gap:12px; margin:0 0 16px; }

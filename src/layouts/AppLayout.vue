@@ -13,7 +13,7 @@ defineProps({ tool: { type: Object, required: true } })
 .app { grid-template-columns:310px minmax(0,1fr); }
 .app.directory-collapsed { grid-template-columns:70px minmax(0,1fr); }
 /* 蓝白主题限定在本次移植的两个工作台，菜单与弹窗保持相同强调色。 */
-.blue-workbench { --bg:#fff; --accent:#377bcb; --border:#e1e7ee; --muted:#8a96a9; background:#fff; }
+.blue-workbench { --bg:#fff; --accent:#377bcb; --border:#e1e7ee; --muted:#65748a; background:#fff; }
 .blue-workbench .screen-content { background:#fff; }
 .blue-workbench :deep(.navigation-shell) { --nav-accent:#377bcb; --nav-line:#e6ebf2; }
 .blue-workbench :deep(.navigation-rail) { background:#fff; }
