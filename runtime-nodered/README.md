@@ -1,8 +1,10 @@
-# Node-RED 独立编排运行环境
+# Node-RED 可选运行环境
 
-本目录维护专用宿主、官方编辑器扩展、精确依赖和构建脚本。Java负责组件校验、安装、启动、停止及数据保护，Vue通过受限消息桥使用编辑器的原生动作。构建和运行均不读取旧ToolHelper包、旧构建脚本或旧发布仓库。
+本目录维护 ToolHelper 专用宿主、安全桥接及按需安装脚本。发布包只携带这些项目代码；Node.js 与 Node-RED 不随主包分发。ToolHelper 在用户主动初始化/更新时，从 nodejs.org 下载私有 Node.js，并从 npm 官方源获取最新版正式 Node-RED，再通过既有 Java 安全校验、快照与事务切换部署。
 
-## 固定组件
+## 开发测试夹具
+
+以下固定版本仅用于本地可复现构建与集成测试，不限制正式用户安装的 Node-RED 版本。
 
 | 组件 | 版本 | 许可 |
 | --- | --- | --- |
@@ -16,7 +18,7 @@
 
 ## 开发构建
 
-首版只支持Windows x64。开发者需要PowerShell 7；脚本使用 `ConvertFrom-Json -AsHashtable`，不支持Windows PowerShell 5.1。最终使用者无需安装PowerShell、Node.js或npm来运行已准备组件。
+首版只支持Windows x64。开发者需要PowerShell 7；脚本使用 `ConvertFrom-Json -AsHashtable`，不支持Windows PowerShell 5.1。最终用户无需预先安装 Node.js/npm；初始化时使用 Windows 自带 Windows PowerShell 5.1 在应用数据目录执行按需安装。
 
 在项目根目录执行：
 
@@ -39,7 +41,7 @@ pwsh -File runtime-nodered/build-runtime.ps1 -Offline
 | `.runtime/nodered-builds/<UUID>/` | 每次干净构建目录，含COMPONENTS.json |
 | `.runtime/nodered-artifacts/` | 完整ZIP与release.json，供Java准备环境 |
 
-每个ZIP包含Node、宿主、全部已锁定依赖、原始LICENSE/NOTICE和组件来源清单。构建生成内容摘要buildId、ZIP大小及SHA-256，Java复核后安全解压；运行时不执行npm。`.runtime/`不提交Git。当前尚无远程分发地址，必须将独立产物连同release.json一起交付；只复制Java JAR不能完成首次环境准备。
+开发脚本生成的固定版本 ZIP 只供本地集成测试，不作为 ToolHelper Release 附件，也不作为正式用户下载源。正式安装会查询 npm `node-red/latest`，固定候选版本后使用随 Node.js 提供的 npm 安装所需依赖（禁用依赖安装脚本），验证 Node-RED、Modbus 与串口原生绑定可加载，并生成本地候选 ZIP。Java 再检查 ZIP 大小与 SHA-256、解压路径、必需文件及条目配额，成功后才快照并事务切换；失败保留旧安装及流程数据。
 
 ## 本机使用
 

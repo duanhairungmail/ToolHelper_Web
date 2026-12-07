@@ -8,6 +8,31 @@
 
 当前外挂功能仅支持 **Windows x64 当前登录用户的桌面会话**。Java、浏览器和外挂必须位于同一台电脑；将 Java 部署到远端服务器不能打开浏览器所在电脑的外挂。运行、接口及验收说明见 [Java 本机服务文档](backend-java/README.md)。
 
+## 打包发布（Windows x64）
+
+在打包电脑上先安装 [PowerShell 7](https://learn.microsoft.com/powershell/scripting/install/install-powershell-on-windows)，再双击 [`packaging/release.bat`](packaging/release.bat) 选择打包模式。入口会查找标准安装目录及 `PATH`，Windows 自带的 PowerShell 5.1 不能替代。
+
+- **正式打包**：输入版本号（回车沿用 `VERSION`）。有未提交改动时，脚本会列出文件；在另一窗口手动提交，回到这里按回车复查。工作树干净且提交中的 `VERSION` 与所选版本一致后才开始构建。等待时输入 `Q` 可取消，已写入的 `VERSION` 会保留。
+- **本地试打包**：输入临时候选版本（如 `1.0.1-rc.1`），可用当前未提交的代码打包，不修改 `VERSION`。
+
+成功后自动打开 `release/`，窗口暂停以便查看结果。两种模式都不会覆盖同版本产物，也不会提交、上传或推送。也可以在仓库根目录直接运行构建脚本：
+
+```powershell
+pwsh -File packaging/release.ps1
+```
+
+正式发布要求 Git 工作树干净；本地验证候选可运行 `pwsh -File packaging/release.ps1 -AllowDirty`，清单会记录脏工作区状态。脚本使用 `npm ci`、运行测试并构建主 ZIP；Node-RED 不混入主包，随包仅携带宿主与安装脚本。脚本只生成本地产物，不上传或发布到 GitHub。
+
+脚本运行前端测试/构建、Java 测试/打包、构建带 `public/logo.png` 图标的入口与卸载程序、下载并校验 Eclipse Temurin Java 21 JRE，并检查 JAR 内静态页面与版本元数据。脚本不会触发 Node-RED 构建。
+
+验收通过后，从 `release/` **只上传以下两个文件**到 GitHub Release（以 v1.0.0 为例）：
+
+- `ToolHelper_Web_v1.0.0.zip`：应用主包。
+- `ToolHelper_Web_v1.0.0.zip.sha256`：对应主包的 SHA-256 校验文件。
+
+外置 `ToolHelper_Web_v<版本>-manifest.json` 仅供本地核对和归档，不上传。Node-RED 组件资产（包括旧的 `*-NodeRED-assets` 目录）及其他构建产物也不上传。
+
+用户数据默认位于 `%LOCALAPPDATA%\ToolHelper_Web`。主 ZIP 不预装 Node-RED、远程外挂或数据库外挂；后两者沿用应用内按需下载，Node-RED 仅在用户选择初始化/更新时由 ToolHelper 从 nodejs.org 与 npm 官方源获取最新版并部署到私有目录。
 ## 技术栈
 
 | 项目 | 当前实现 |
@@ -56,7 +81,7 @@
 
 - Node.js：满足 `^20.19.0 || >=22.12.0`，与当前 Vite 及其 Vue 插件的要求一致。
 - npm：用于安装依赖和执行项目脚本。
-- 外挂功能另需 Java 21、Maven 3.9+、Windows x64；本机须能访问对应官方 GitHub Releases，DBX 还需可用的 WebView2 Runtime。
+- 外挂功能另需 Java 21、Maven 3.9+、Windows x64；本机须能访问对应官方源（Node.js、npm、DBX/electerm GitHub Releases），DBX 还需可用的 WebView2 Runtime。
 
 可先检查本机环境：
 
@@ -100,11 +125,11 @@ mvn -f backend-java/pom.xml spring-boot:run
 
 主界面保留官方节点栏、画布和侧栏，上方提供导入、导出、Debug及三种原生部署范围。导入后先检查节点，再部署；原生“导入到当前流程”可能需要点击画布放置节点。部署成功表示引擎接受流程，设备连接结果在节点状态及 Debug 中查看。
 
-“设置”中管理引擎启停、版本、本地适配组件更新、数据目录和日志。更新需先停止，保存完整快照后切换程序，并保持停止；移除环境保留流程与凭据。刷新、切换页面或关闭浏览器不停止已部署流程；正常关闭 Java 会尝试正常停机。编辑器会话过期后可重新连接，不自动重放部署。
+“设置”中管理引擎启停、版本、npm 官方 Node-RED 更新、数据目录和日志。更新需先停止，保存完整快照后切换程序，并保持停止；移除环境保留流程与凭据。刷新、切换页面或关闭浏览器不停止已部署流程；正常关闭 Java 会尝试正常停机。编辑器会话过期后可重新连接，不自动重放部署。
 
 程序默认在 `.runtime/local-data/plugins/nodered/current/`，数据在 `.runtime/local-data/nodered/user-data/`，密钥和完整快照分别在其同级 `managed/`、`snapshots/`。普通 JSON 导出不包含完整凭据备份。HTTP In 仅监听回环地址，调用 `/http/...` 时需携带独立 `X-ToolHelper-Flow-Key`，可在高级设置查看。Function、Exec等节点使用本机进程权限，仅运行可信流程。
 
-目前使用项目内 `.runtime/nodered-artifacts/release.json` 与对应ZIP，检查更新只比较本地已提供的适配产物；远程分发渠道尚未发布。独立宿主、版本清单、构建与验收说明见 [runtime-nodered/README.md](runtime-nodered/README.md)。
+用户选择初始化/更新时，ToolHelper 查询 npm 官方 `node-red` 包的 `latest` 正式版本，并在本机私有暂存目录安装；Node.js 22.23.5 从 nodejs.org 下载并按固定 SHA-256 校验。安装完成后构建本地候选 ZIP，经现有安全解压、快照与事务切换流程部署，不依赖 ToolHelper GitHub Release 附件。独立宿主、版本清单、构建与验收说明见 [runtime-nodered/README.md](runtime-nodered/README.md)。
 
 ### 阶段12：SQL 语句生成与格式化
 

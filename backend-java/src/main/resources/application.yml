@@ -15,7 +15,12 @@ spring:
       fail-on-unknown-properties: true
       accept-float-as-int: false
 toolhelper:
+  app-version: ${TOOLHELPER_APP_VERSION:0.1.0}
+  shutdown-token: ${TOOLHELPER_SHUTDOWN_TOKEN:}
   data-root: ${TOOLHELPER_DATA_ROOT:.runtime/local-data}
+  nodered:
+    installer: ${TOOLHELPER_NODERED_INSTALLER:runtime-nodered/install-runtime.ps1}
+    artifact-root: ${TOOLHELPER_NODERED_ARTIFACT_ROOT:.runtime/nodered-artifacts}
   allowed-origins:
     - http://127.0.0.1:5173
     - http://localhost:5173

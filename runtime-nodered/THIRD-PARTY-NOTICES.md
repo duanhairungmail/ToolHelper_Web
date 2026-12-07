@@ -1,6 +1,6 @@
-# 独立编排环境组件与许可
+# Node-RED 开发测试夹具组件与许可
 
-本组件由ToolHelper_Web独立构建，不使用原ToolHelper便携包或旧发布仓库。
+此清单只对应 runtime-nodered/package-lock.json 的开发测试夹具，不代表正式用户按 npm latest 安装的 Node-RED 版本。正式运行环境会生成并携带自己的 COMPONENTS.json 和各依赖原始 LICENSE/NOTICE 文件。
 
 | 直接组件 | 固定版本 | 许可 | 发布来源 |
 | --- | --- | --- | --- |
@@ -17,5 +17,5 @@
 构建产物保留Node的LICENSE及所有依赖原始LICENSE/NOTICE文件，并生成COMPONENTS.json。
 本清单不能替代各组件及传递依赖各自的许可条件。发布时应一并分发这些文件。
 
-最终运行只需要随附的Node，不执行npm或在线安装节点。开发构建使用官方Node22配套npm，
+本地测试夹具最终运行只需要随附的Node，不执行npm。开发构建使用官方Node22配套npm，
 通过`npm ci --ignore-scripts`复现lockfile，不运行任意第三方安装脚本。

@@ -21,11 +21,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import static com.toolhelper.plugin.electerm.PluginModels.*;
 
-/** 两个受管插件共用的官方传输、系统代理和域名限流冷却。 */
+/** 受管插件共用的官方传输、系统代理和域名限流冷却。 */
 @Component
 public class OfficialDownloadClient implements AutoCloseable {
     private static final Logger LOG = LoggerFactory.getLogger(OfficialDownloadClient.class);
-    private static final Set<String> HOSTS = Set.of("api.github.com", "github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com");
+    private static final Set<String> HOSTS = Set.of("api.github.com", "github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com", "registry.npmjs.org");
     private final HttpClient http;
     private final Clock clock;
     private final ToolHelperProperties properties;
@@ -131,7 +131,7 @@ public class OfficialDownloadClient implements AutoCloseable {
                 if (limited) {
                     Instant retryAt = rateLimitedUntil.merge(current.getHost(), retryAt(response.headers()),
                             (previous, next) -> previous.isAfter(next) ? previous : next);
-                    LOG.warn("GitHub 请求限流 host={} status={} limit={} remaining={} retryAt={}", current.getHost(), status,
+                    LOG.warn("官方源请求限流 host={} status={} limit={} remaining={} retryAt={}", current.getHost(), status,
                             response.headers().firstValue("X-RateLimit-Limit").orElse("unknown"),
                             response.headers().firstValue("X-RateLimit-Remaining").orElse("unknown"), retryAt);
                     throw rateLimitError(retryAt);
@@ -162,7 +162,7 @@ public class OfficialDownloadClient implements AutoCloseable {
                 result = retryAfter.matches("[0-9]+") ? now.plusSeconds(Long.parseLong(retryAfter))
                         : ZonedDateTime.parse(retryAfter, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant();
             } catch (DateTimeException | ArithmeticException | NumberFormatException invalid) {
-                LOG.warn("GitHub Retry-After 响应头无效，将按配额重置时间或一分钟冷却处理");
+                LOG.warn("官方源 Retry-After 响应头无效，将按配额重置时间或一分钟冷却处理");
             }
         }
         if (headers.firstValue("X-RateLimit-Remaining").orElse("").equals("0")) {
@@ -170,7 +170,7 @@ public class OfficialDownloadClient implements AutoCloseable {
                 Instant reset = Instant.ofEpochSecond(Long.parseLong(headers.firstValue("X-RateLimit-Reset").orElse("")));
                 if (reset.isAfter(result)) result = reset;
             } catch (DateTimeException | NumberFormatException invalid) {
-                LOG.warn("GitHub 配额重置时间无效，将按 Retry-After 或一分钟冷却处理");
+                LOG.warn("官方源配额重置时间无效，将按 Retry-After 或一分钟冷却处理");
             }
         }
         return result.isAfter(now) ? result : now.plusSeconds(60);
@@ -180,7 +180,7 @@ public class OfficialDownloadClient implements AutoCloseable {
         String localTime = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss XXX")
                 .withZone(ZoneId.systemDefault()).format(retryAt);
         return new ApiException(503, "GITHUB_RATE_LIMITED",
-                "GitHub 请求受限，预计可重试时间：" + localTime + "；请勿连续点击，当前安装未改变", true);
+                "官方源请求受限，预计可重试时间：" + localTime + "；请勿连续点击，当前安装未改变", true);
     }
 
     /** 仅允许白名单域名上的标准 HTTPS 地址，拒绝 URL 内嵌凭据及非标准端口。 */

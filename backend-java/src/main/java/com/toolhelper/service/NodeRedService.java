@@ -18,9 +18,10 @@ public class NodeRedService {
     private final NodeRedProcess process;
     private final TaskCoordinator tasks;
     private final List<String> origins;
+    private final NodeRedReleaseClient releases;
     public NodeRedService(NodeRedStore store, NodeRedProcess process, TaskCoordinator tasks,
-            ToolHelperProperties properties, @Value("${server.port:18081}") int servicePort) {
-        this.store = store; this.process = process; this.tasks = tasks;
+            ToolHelperProperties properties, NodeRedReleaseClient releases, @Value("${server.port:18081}") int servicePort) {
+        this.store = store; this.process = process; this.tasks = tasks; this.releases = releases;
         List<String> allowed = new ArrayList<>(properties.allowedOrigins());
         allowed.add("http://127.0.0.1:" + servicePort); allowed.add("http://localhost:" + servicePort);
         origins = List.copyOf(allowed);
@@ -40,10 +41,10 @@ public class NodeRedService {
         result.put("activeTask", active != null && active.pluginId().equals("nodered") ? active : null);
         return result;
     }
-    public Map<String, Object> updateCheck() throws IOException {
-        NodeRedStore.Release release = store.release();
+    public Map<String, Object> updateCheck() throws IOException, InterruptedException {
+        NodeRedStore.Release release = releases.release();
         NodeRedStore.Installation installed = store.installed();
-        return Map.of("release", release, "available", installed != null && !installed.release().buildId().equals(release.buildId()), "source", "PROJECT_ARTIFACT");
+        return Map.of("release", release, "available", installed != null && !installed.release().buildId().equals(release.buildId()), "source", "NPM_REGISTRY");
     }
     public List<String> logs() { return process.logs(); }
     public Object httpCredentials(boolean confirmed) throws IOException {
@@ -85,7 +86,7 @@ public class NodeRedService {
             process.requireStopped();
             if (current == null || !current.revision().equals(command.expectedRevision())) throw new ApiException(409, "NODERED_INSTALL_CHANGED", "安装状态已变化，请刷新后操作");
         }
-        NodeRedStore.Release release = action.equals("update") || (action.equals("prepare") && current == null) ? store.release() : null;
+        NodeRedStore.Release release = action.equals("update") || (action.equals("prepare") && current == null) ? releases.release() : null;
         if (action.equals("update") && !release.buildId().equals(command.expectedBuildId())) throw new ApiException(409, "NODERED_RELEASE_CHANGED", "候选组件已变化，请重新检查更新");
         TaskRecord task = tasks.claim("nodered", action.toUpperCase(Locale.ROOT), key, fingerprint);
         tasks.submit(task.taskId(), () -> {
@@ -93,8 +94,10 @@ public class NodeRedService {
                 case "prepare" -> {
                     if (store.installed() == null) {
                         process.requireStopped();
-                        tasks.progress(task.taskId(), "INSTALLING", 0, release.size(), "正在校验并安装本项目独立构建组件");
-                        store.install(release, task.taskId(), false);
+                        tasks.progress(task.taskId(), "DOWNLOADING", 0, null, "正在从 Node.js 官方站点及 npm 官方源准备 Node-RED");
+                        NodeRedStore.Release prepared = releases.ensureArchive(release, (done, total) -> tasks.progress(task.taskId(), "DOWNLOADING", done, total, "正在安装并校验官方运行组件"));
+                        tasks.progress(task.taskId(), "INSTALLING", prepared.size(), prepared.size(), "官方组件校验通过，正在安全安装");
+                        store.install(prepared, task.taskId(), false);
                     }
                     tasks.progress(task.taskId(), "STARTING", 0, null, "正在启动引擎并验证实例握手");
                     process.start(command.port(), origins);
@@ -102,8 +105,10 @@ public class NodeRedService {
                 case "stop" -> { tasks.progress(task.taskId(), "STOPPING", 0, null, "正在结束全部流程并停止引擎"); process.stop(); }
                 case "update" -> {
                     process.requireStopped();
-                    tasks.progress(task.taskId(), "SNAPSHOT_AND_UPDATE", 0, release.size(), "完整快照后切换独立环境；完成后保持停止");
-                    store.install(release, task.taskId(), true);
+                    tasks.progress(task.taskId(), "DOWNLOADING", 0, null, "正在从 npm 官方源获取 Node-RED 更新");
+                    NodeRedStore.Release prepared = releases.ensureArchive(release, (done, total) -> tasks.progress(task.taskId(), "DOWNLOADING", done, total, "正在安装并校验官方更新"));
+                    tasks.progress(task.taskId(), "SNAPSHOT_AND_UPDATE", prepared.size(), prepared.size(), "校验通过，完整快照后切换环境");
+                    store.install(prepared, task.taskId(), true);
                 }
                 case "remove-environment" -> {
                     process.requireStopped();

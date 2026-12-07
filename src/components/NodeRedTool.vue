@@ -53,7 +53,7 @@ onBeforeRouteLeave(() => !editor.value || dirty.value === false || window.confir
         </section>
         <section><h3>环境维护</h3><p class="muted">使用本项目独立构建组件；更新后保持停止。移除环境保留流程和凭据。</p>
           <div class="button-row"><button class="btn btn-secondary" :disabled="pending" @click="checkUpdate">检查更新</button><button class="btn btn-secondary" :disabled="pending || !stopped || !update?.available" @click="command('update')">更新环境</button><button class="btn nr-danger" :disabled="pending || !stopped || !status?.installed" @click="command('remove-environment')">移除环境</button></div>
-          <p v-if="update">{{ update.available ? '本项目有新的适配组件' : '当前已是本项目提供的适配组件' }} · {{ update.release.buildId }}</p>
+          <p v-if="update">{{ update.available ? 'npm 官方源有更新版本' : '当前已是 npm 官方源最新版' }} · {{ update.release.buildId }}</p>
         </section>
         <section><h3>数据与快照</h3><p class="nr-path">{{ status?.dataDirectory }}</p><button class="btn btn-secondary" :disabled="pending" @click="command('open-directory')">打开数据目录</button><p class="muted">完整快照目录</p><p class="nr-path">{{ status?.snapshotDirectory }}</p></section>
         <section><h3>高级设置</h3><label class="field"><span>下次启动端口（留空自动分配）</span><input v-model="port" class="input" type="number" min="1024" max="65535" :disabled="!stopped" placeholder="自动分配"></label><p class="muted">HTTP In 仅回环访问，调用时需单独携带 X-ToolHelper-Flow-Key。</p><button class="btn btn-secondary" @click="httpKey ? httpKey = '' : showHttpKey()">{{ httpKey ? '隐藏调用密钥' : '显示 HTTP In 调用密钥' }}</button><input v-if="httpKey" class="input nr-secret" readonly :value="httpKey" aria-label="HTTP In调用密钥"></section>

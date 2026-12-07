@@ -48,16 +48,28 @@ public class NodeRedStore {
     public Release release() throws IOException {
         Path catalog = artifactRoot.resolve("release.json");
         if (!Files.exists(catalog, LinkOption.NOFOLLOW_LINKS)) throw new ApiException(409, "NODERED_BUILD_REQUIRED",
-                "尚未准备独立运行组件，请先在项目根目录执行 runtime-nodered/build-runtime.ps1；不会下载旧包或在线安装npm");
+                "尚无已缓存的 Node-RED 组件清单；请检查 npm 官方源与网络连接");
         Release release = json.read(catalog, Release.class);
-        if (release.schemaVersion() != 1 || !"win-x64".equals(release.platform())
+        validateRelease(release);
+        return release;
+    }
+    public void validateRelease(Release release) {
+        if (release == null || release.schemaVersion() != 1 || !"win-x64".equals(release.platform())
                 || release.buildId() == null || !release.buildId().matches("[a-f0-9]{16,64}")
                 || release.sha256() == null || !release.sha256().matches("[a-f0-9]{64}")
                 || release.fileName() == null || !release.fileName().matches("toolhelper-nodered-[a-f0-9]{16,64}-win-x64\\.zip")
                 || release.size() <= 0 || release.size() > limits.maxDownloadBytes()) {
             throw new ApiException(422, "NODERED_CATALOG_INVALID", "独立组件清单格式或大小不合法");
         }
-        return release;
+    }
+    public void writeRemoteCatalog(Release release) throws IOException {
+        validateRelease(release);
+        json.write(artifactRoot.resolve("release.json"), release);
+    }
+    public Path archivePath(String fileName) {
+        if (fileName == null || !fileName.matches("toolhelper-nodered-[a-f0-9]{16,64}-win-x64\\.zip"))
+            throw new ApiException(422, "NODERED_CATALOG_INVALID", "独立组件文件名不合法");
+        return artifactRoot.resolve(fileName).normalize();
     }
     public Installation installed() throws IOException {
         if (!Files.exists(current(), LinkOption.NOFOLLOW_LINKS)) return null;
@@ -91,7 +103,7 @@ public class NodeRedStore {
         requireHealthy();
         Installation old = installed();
         if (!update && old != null) return old;
-        Path asset = artifactRoot.resolve(release.fileName()); SecurePaths.checkAncestors(asset);
+        Path asset = archivePath(release.fileName()); SecurePaths.checkAncestors(asset);
         if (Files.size(asset) != release.size() || !SecurePaths.sha256(asset).equals(release.sha256()))
             throw new ApiException(422, "NODERED_CHECKSUM_MISMATCH", "独立运行组件大小或SHA-256不符，原安装未改变");
         Path stage = pluginRoot().resolve("staging").resolve(UUID.fromString(taskId).toString());

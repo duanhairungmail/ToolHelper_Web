@@ -52,7 +52,7 @@ java -jar backend-java/target/toolhelper-local-service-0.1.0.jar
 
 串口调试使用 `com.fazecast:jSerialComm:2.11.4`，按 Apache License 2.0 条款分发；第三方声明见 `src/main/resources/META-INF/NOTICE-jSerialComm.txt`。当前实现只承诺 Windows 11 x64，项目目标运行时为 Java 21。
 
-默认数据根为 `<项目根目录>/.runtime/local-data`，本项目对应 `D:\DevlopProject\ToolHelper_Web\.runtime\local-data`；安装包暂存、插件、便携用户数据、任务与日志均保存在该目录内。VS Code 的 Java 调试配置和 Maven `spring-boot:run` 已将工作目录固定到项目根目录；执行 JAR 时也应先进入项目根目录。相对数据路径以进程工作目录为基准，不依赖项目在某一盘符上的固定位置。
+发布 ZIP 启动器显式设置 `%LOCALAPPDATA%\ToolHelper_Web\data` 为数据根，并将日志单独写入 `%LOCALAPPDATA%\ToolHelper_Web\logs`；开发默认路径保持不变。发布启动器另提供 `/internal/health` 就绪检测和令牌保护的 `/internal/shutdown` 优雅停止接口，未配置令牌的开发运行不可远程关闭。默认数据根为 `<项目根目录>/.runtime/local-data`，本项目对应 `D:\DevlopProject\ToolHelper_Web\.runtime\local-data`；安装包暂存、插件、便携用户数据、任务与日志均保存在该目录内。VS Code 的 Java 调试配置和 Maven `spring-boot:run` 已将工作目录固定到项目根目录；执行 JAR 时也应先进入项目根目录。相对数据路径以进程工作目录为基准，不依赖项目在某一盘符上的固定位置。
 
 ## 极早期协议模拟（MQTT / Modbus RTU）
 
@@ -860,7 +860,7 @@ Java新增 `nodered/NodeRedStore`、`nodered/NodeRedProcess`、`service/NodeRedS
 
 首版Windows x64，Java21。独立组件由本项目构建，最终使用者不需要全局Node/npm。开发者在项目根目录执行 `pwsh -File runtime-nodered/build-runtime.ps1`（PowerShell 7），或接收已经验收的完整ZIP及release.json，放入 `.runtime/nodered-artifacts/`。构建、许可证和来源详见 `../runtime-nodered/README.md`。
 
-Java默认读取 `${toolhelper.nodered.artifact-root:.runtime/nodered-artifacts}`。这是**本地适配组件目录**，尚无远程发布地址；检查更新比较本地release.json，不查询npm的latest，也不复用旧包。缺少产物返回 `NODERED_BUILD_REQUIRED`，原安装不变。构建端npm/PowerShell网络配置与Java外挂下载代理分开。
+Node-RED 用户选择初始化/更新时，后端查询 npm 官方 `node-red` 包的 latest 正式版本，调用随应用发布的 `install-runtime.ps1` 在本机私有目录下载 SHA-256 固定的 Node.js 运行时，并以 npm 官方 registry 安装精确 Node-RED 版本及固定外挂节点依赖。候选 ZIP 进入既有大小/SHA-256校验、安全解压、快照和事务切换；不读取 ToolHelper GitHub Release 的组件资产。npm 下载遵循用户当前 npm/环境代理配置；Java 官方 GitHub 下载由 Java 下载客户端管理。
 
 升级后重启Java，进入 `/tools/nodered`，点击初始化/打开工作台；已有流程启动前确认。已有健康实例只签发编辑器会话。程序在 `<dataRoot>/plugins/nodered/current/`，实际流程在 `<dataRoot>/nodered/user-data/`。数据根继续沿用项目配置，默认 `.runtime/local-data`。
 
@@ -873,7 +873,7 @@ Java默认读取 `${toolhelper.nodered.artifact-root:.runtime/nodered-artifacts}
 | GET | `/status` | 安装、版本、engine、instanceId、端口、hasFlows、实际目录和活动任务 |
 | POST | `/prepare` | 校验安装、启动及实例握手；已有流程需confirmed |
 | POST | `/editor-session` | `{parentOrigin}`换单次编辑器票据；不写任务文件 |
-| GET | `/update-check` | 比较本项目本地适配组件，返回source=PROJECT_ARTIFACT |
+| GET | `/update-check` | 比较 npm 官方 latest 版本，返回source=NPM_REGISTRY |
 | POST | `/stop` | confirmed及expectedInstanceId校验后停止受管实例 |
 | POST | `/update` | 已停止、confirmed、expectedRevision及expectedBuildId匹配后快照与切换 |
 | POST | `/remove-environment` | 已停止、confirmed、expectedRevision匹配后移除已识别程序，保留数据 |
