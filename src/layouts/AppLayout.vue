@@ -13,16 +13,16 @@ defineProps({ tool: { type: Object, required: true } })
 .app { grid-template-columns:310px minmax(0,1fr); }
 .app.directory-collapsed { grid-template-columns:70px minmax(0,1fr); }
 /* 蓝白主题限定在本次移植的两个工作台，菜单与弹窗保持相同强调色。 */
-.blue-workbench { --bg:#fff; --accent:#377bcb; --border:#e1e7ee; --muted:#4f5b70; background:#fff; }
+.blue-workbench { --bg:#fff; --accent:#377bcb; --border:#e1e7ee; --muted:#4b5563; background:#fff; }
 .blue-workbench .screen-content { background:#fff; }
 .blue-workbench :deep(.navigation-shell) { --nav-accent:#377bcb; --nav-line:#e6ebf2; }
 .blue-workbench :deep(.navigation-rail) { background:#fff; }
 .blue-workbench :deep(.category-button.selected),
-.blue-workbench :deep(.rail-toggle:hover) { background:#edf4fd; color:#377bcb; border-color:#586273; }
+.blue-workbench :deep(.rail-toggle:hover) { background:#edf4fd; color:#377bcb; border-color:#4b5563; }
 .blue-workbench :deep(.category-button:hover) { background:#f4f8ff; color:#377bcb; }
-.blue-workbench :deep(.rail-monogram) { background:#edf4fd; border-color:#586273; color:#6a87ab; }
+.blue-workbench :deep(.rail-monogram) { background:#edf4fd; border-color:#4b5563; color:#6a87ab; }
 .blue-workbench :deep(.directory-tool:hover) { background:#f4f8ff; color:#3266c7; }
-.blue-workbench :deep(.directory-tool.active) { background:#eef4fc; color:#377bcb; border-color:#586273; }
+.blue-workbench :deep(.directory-tool.active) { background:#eef4fc; color:#377bcb; border-color:#4b5563; }
 .blue-workbench :deep(.directory-tool.active .tool-icon) { color:#4e8ad3; }
 .blue-workbench :deep(.tool-chevron) { color:#7f9bc0; }
 .blue-workbench :deep(.navigation-shell button:focus-visible),

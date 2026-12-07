@@ -28,5 +28,5 @@ function changeOperator(item) {
 </template>
 
 <style scoped>
-.sql-condition-step{font:10px ui-monospace,monospace;color:#586273;background:#f1f5f5;padding:4px 5px;border-radius:4px;margin-right:4px}
+.sql-condition-step{font:10px ui-monospace,monospace;color:#4b5563;background:#f1f5f5;padding:4px 5px;border-radius:4px;margin-right:4px}
 </style>

@@ -344,7 +344,7 @@ h1 span{
 }
 .lavender{
   background:#f5f3fd;
-  border-color:#586273;
+  border-color:#4b5563;
   color:#9483c8
 }
 .header-actions{
@@ -829,7 +829,7 @@ h1 span{
 .preset-strip button{
   font-size:10px;
   background:#fff;
-  border-color:#586273;
+  border-color:#4b5563;
   color:#8c9bb1;
   padding:5px 9px
 }
@@ -897,7 +897,7 @@ h1 span{
   flex:1;
   overflow:auto;
   scrollbar-width:thin;
-  scrollbar-color:#586273 transparent
+  scrollbar-color:#4b5563 transparent
 }
 .identity-editor{
   margin:14px 17px 0;
@@ -1032,7 +1032,7 @@ h1 span{
   width:100%;
   height:30px;
   font-size:10px;
-  border-color:#586273;
+  border-color:#4b5563;
   color:#6982a3;
   padding:4px 7px
 }
@@ -1336,7 +1336,7 @@ h1 span{
   flex:1;
   overflow:auto;
   scrollbar-width:thin;
-  scrollbar-color:#586273 transparent;
+  scrollbar-color:#4b5563 transparent;
   padding:0 16px
 }
 .activity-row{
@@ -1725,13 +1725,13 @@ h1 span{
 }
 
 
-.early-workbench,.fault-options { --blue:#4179e8; --border:#e6ebf2; --muted:#4f5b70; color:#29364c; font-family:Inter,"Segoe UI","Microsoft YaHei",sans-serif; font-size:13px; }
+.early-workbench,.fault-options { --blue:#4179e8; --border:#e6ebf2; --muted:#4b5563; color:#29364c; font-family:Inter,"Segoe UI","Microsoft YaHei",sans-serif; font-size:13px; }
 .early-workbench { min-width:0; }
 .workbench-title { font-size:20px; margin-bottom:5px; }
 .runtime-feedback { padding:0 18px 12px; color:#7b879a; font-size:10px; line-height:1.8; }
 .runtime-feedback .mqtt-error { color:#c14242; white-space:pre-wrap; overflow-wrap:anywhere; }
-.encoding-note { color:#68778a; font-size:10px; line-height:1.8; margin-top:10px; }
-.preview-controls { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; margin:4px 0 12px; color:#68778a; font-size:10px; }
+.encoding-note { color:#4b5563; font-size:10px; line-height:1.8; margin-top:10px; }
+.preview-controls { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; margin:4px 0 12px; color:#4b5563; font-size:10px; }
 .preview-controls label { display:flex; align-items:center; gap:6px; }
 .preview-controls select { height:28px; padding:3px 5px; font-size:10px; }
 .preview-controls button { padding:5px 7px; font-size:10px; }
