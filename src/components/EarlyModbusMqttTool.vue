@@ -344,7 +344,7 @@ h1 span{
 }
 .lavender{
   background:#f5f3fd;
-  border-color:#eae5fa;
+  border-color:#586273;
   color:#9483c8
 }
 .header-actions{
@@ -829,7 +829,7 @@ h1 span{
 .preset-strip button{
   font-size:10px;
   background:#fff;
-  border-color:#e5ebf5;
+  border-color:#586273;
   color:#8c9bb1;
   padding:5px 9px
 }
@@ -897,7 +897,7 @@ h1 span{
   flex:1;
   overflow:auto;
   scrollbar-width:thin;
-  scrollbar-color:#dce4ef transparent
+  scrollbar-color:#586273 transparent
 }
 .identity-editor{
   margin:14px 17px 0;
@@ -1032,7 +1032,7 @@ h1 span{
   width:100%;
   height:30px;
   font-size:10px;
-  border-color:#e5ebf3;
+  border-color:#586273;
   color:#6982a3;
   padding:4px 7px
 }
@@ -1336,7 +1336,7 @@ h1 span{
   flex:1;
   overflow:auto;
   scrollbar-width:thin;
-  scrollbar-color:#e0e7f2 transparent;
+  scrollbar-color:#586273 transparent;
   padding:0 16px
 }
 .activity-row{
@@ -1725,7 +1725,7 @@ h1 span{
 }
 
 
-.early-workbench,.fault-options { --blue:#4179e8; --border:#e6ebf2; --muted:#65748a; color:#29364c; font-family:Inter,"Segoe UI","Microsoft YaHei",sans-serif; font-size:13px; }
+.early-workbench,.fault-options { --blue:#4179e8; --border:#e6ebf2; --muted:#4f5b70; color:#29364c; font-family:Inter,"Segoe UI","Microsoft YaHei",sans-serif; font-size:13px; }
 .early-workbench { min-width:0; }
 .workbench-title { font-size:20px; margin-bottom:5px; }
 .runtime-feedback { padding:0 18px 12px; color:#7b879a; font-size:10px; line-height:1.8; }

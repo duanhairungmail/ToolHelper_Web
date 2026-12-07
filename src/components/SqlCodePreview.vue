@@ -25,7 +25,7 @@ const highlighted = computed(() => {
 </template>
 
 <style scoped>
-.sql-code-preview{display:flex;flex:1;min-height:0;overflow:auto;padding:8px 0 28px;scrollbar-color:#b8cbce transparent;scrollbar-width:thin}
+.sql-code-preview{display:flex;flex:1;min-height:0;overflow:auto;padding:8px 0 28px;scrollbar-color:#586273 transparent;scrollbar-width:thin}
 .sql-code-preview pre{margin:0;font:12px/2.1 'Cascadia Code','Consolas',ui-monospace,monospace;white-space:pre}
 .sql-line-numbers{position:sticky;left:0;align-self:flex-start;flex:none;min-width:52px;padding-right:18px;text-align:right;color:#738d96;background:#fafcfc;user-select:none}
 .sql-source-code{padding-right:24px;color:#344f58;min-width:0}.sql-source-code code{font:inherit}

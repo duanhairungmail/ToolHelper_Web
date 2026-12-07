@@ -91,14 +91,14 @@ button { font:inherit; cursor:pointer; }
 .tool-directory { min-width:0; flex:1; display:flex; flex-direction:column; }
 .directory-brand { display:flex; justify-content:space-between; align-items:center; padding:24px 17px 22px; }
 .directory-brand strong { font-size:17px; color:#2e3349; font-weight:650; letter-spacing:-.6px; display:flex; align-items:center; gap:5px; }
-.directory-brand p { margin:5px 0 0; font-size:10px; color:#a1a6b8; }
+.directory-brand p { margin:5px 0 0; font-size:10px; color:#586273; }
 .directory-close { display:none; border:0; background:transparent; color:#9298ac; padding:5px; }
 .directory-caption { padding:4px 18px 8px; display:flex; align-items:center; justify-content:space-between; font-size:10px; color:#a2a9bb; }
 .directory-caption>span:first-child { color:#81899d; }
-.directory-scroll { overflow-y:auto; overscroll-behavior:contain; flex:1; min-height:0; padding:0 10px 16px; scrollbar-width:thin; scrollbar-color:#e6e7f0 transparent; }
+.directory-scroll { overflow-y:auto; overscroll-behavior:contain; flex:1; min-height:0; padding:0 10px 16px; scrollbar-width:thin; scrollbar-color:#586273 transparent; }
 .directory-group+.directory-group { margin-top:13px; }
 .directory-group-heading { display:flex; align-items:center; justify-content:space-between; width:100%; padding:12px 9px 8px; border:0; background:transparent; color:#9aa2b6; font-size:10px; }
-.group-ending { display:flex; align-items:center; gap:8px; color:#b9bfd0; font-size:9px; }
+.group-ending { display:flex; align-items:center; gap:8px; color:#586273; font-size:9px; }
 .group-ending svg { transition:transform .16s; }
 .group-ending svg.rotated { transform:rotate(-90deg); }
 .directory-items { display:flex; flex-direction:column; gap:3px; }
@@ -106,7 +106,7 @@ button { font:inherit; cursor:pointer; }
 .tool-icon { display:grid; place-items:center; color:#a2a9bd; flex:none; }
 .tool-name { font-size:11px; line-height:1.6; }
 .directory-tool:hover { color:#5458b6; background:#f7f7fc; }
-.directory-tool.active { background:#f0effe; color:var(--nav-accent); border-color:#e7e4fb; }
+.directory-tool.active { background:#f0effe; color:var(--nav-accent); border-color:#586273; }
 .directory-tool.active .tool-icon { color:#6960cd; }
 .directory-tool.active .tool-name { font-weight:600; }
 .tool-chevron { margin-left:auto; color:#a49bd9; flex:none; }
