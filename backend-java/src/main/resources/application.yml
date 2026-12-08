@@ -15,7 +15,11 @@ spring:
       fail-on-unknown-properties: true
       accept-float-as-int: false
 toolhelper:
-  app-version: ${TOOLHELPER_APP_VERSION:0.1.0}
+  app-version: ${TOOLHELPER_APP_VERSION:${toolhelper.source-version:0.1.0}}
+  install-root: ${TOOLHELPER_INSTALL_ROOT:}
+  update-state-root: ${TOOLHELPER_UPDATE_STATE_ROOT:}
+  app-update:
+    max-package-bytes: 1073741824
   shutdown-token: ${TOOLHELPER_SHUTDOWN_TOKEN:}
   data-root: ${TOOLHELPER_DATA_ROOT:.runtime/local-data}
   nodered:

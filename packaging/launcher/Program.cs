@@ -23,25 +23,32 @@ internal static class Program
                 IconBuilder.Create(args[1], args[2]);
                 return 0;
             }
+            if (args.Length == 5 && args[0] == "--apply-update")
+                return UpdateHelper.Run(args[1], args[2], int.Parse(args[3], CultureInfo.InvariantCulture), long.Parse(args[4], CultureInfo.InvariantCulture));
             ApplicationConfiguration.Initialize();
             using var runtime = new ManagedRuntime();
             if (string.Equals(Path.GetFileName(Environment.ProcessPath), "uninstall.exe", StringComparison.OrdinalIgnoreCase))
             {
                 using var uninstallGate = new Mutex(false, ManagedRuntime.UninstallGate, out var first);
                 if (!first) return 0;
+                UpdateHelper.RequireSafeStartup(runtime.DataRoot);
                 using var form = new UninstallForm(runtime);
                 Application.Run(form);
             }
             else
             {
-                using var launcherGate = new Mutex(false, ManagedRuntime.LauncherGate, out var first);
-                if (Mutex.TryOpenExisting(ManagedRuntime.UninstallGate, out var uninstallGate))
+                using var launcherGate = new Mutex(false, ManagedRuntime.LauncherGate);
+                bool ownsLauncherGate;
+                try { ownsLauncherGate = launcherGate.WaitOne(0); }
+                catch (AbandonedMutexException) { ownsLauncherGate = true; }
+                if (Mutex.TryOpenExisting(ManagedRuntime.UninstallGate, out var uninstall))
                 {
-                    uninstallGate.Dispose();
+                    uninstall.Dispose();
+                    if (ownsLauncherGate) launcherGate.ReleaseMutex();
                     MessageBox.Show("ToolHelper_Web 卸载窗口已打开，请先关闭该窗口。", "ToolHelper_Web");
                     return 1;
                 }
-                if (!first)
+                if (!ownsLauncherGate)
                 {
                     using var running = runtime.FindOwnedProcess();
                     if (running != null && runtime.IsReadyAsync(running.Id, runtime.Version).GetAwaiter().GetResult())
@@ -50,14 +57,19 @@ internal static class Program
                         MessageBox.Show("已有 ToolHelper_Web 启动器正在运行。请等待服务就绪，或使用任务栏通知区域的入口。", "ToolHelper_Web");
                     return 0;
                 }
-                using var launcher = new LauncherContext(runtime);
-                Application.Run(launcher);
+                try
+                {
+                    UpdateHelper.RequireSafeStartup(runtime.DataRoot);
+                    using var launcher = new LauncherContext(runtime, args is ["--show-update"]);
+                    Application.Run(launcher);
+                }
+                finally { launcherGate.ReleaseMutex(); }
             }
             return 0;
         }
         catch (Exception error)
         {
-            if (args.Length != 0) Console.Error.WriteLine(error);
+            if (args.Length != 0 && args is not ["--show-update"]) Console.Error.WriteLine(error);
             else MessageBox.Show(error.Message, "ToolHelper_Web", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 1;
         }
@@ -71,9 +83,10 @@ internal sealed class ManagedRuntime : IDisposable
     public const string UninstallGate = @"Local\ToolHelper_Web.Uninstall.18081";
     private readonly HttpClient http = new(new HttpClientHandler { UseProxy = false, AllowAutoRedirect = false })
         { Timeout = TimeSpan.FromSeconds(2) };
-    private record Ownership(int Pid, long StartTimeUtc, string Executable, string Token);
+    private record Ownership(int Pid, long StartTimeUtc, string Executable, string Token, int LauncherPid = 0);
     private Ownership? ownership;
-    public string Root { get; } = Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory);
+    public ManagedRuntime(string? root = null) => Root = Path.TrimEndingDirectorySeparator(root ?? AppContext.BaseDirectory);
+    public string Root { get; }
     public string DataRoot { get; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ToolHelper_Web");
     public string Version
     {
@@ -87,6 +100,7 @@ internal sealed class ManagedRuntime : IDisposable
     private string JavaPath => Path.Combine(Root, "runtime", "jre", "bin", "javaw.exe");
     private string StatePath => Path.Combine(DataRoot, "state", "instance.json");
     public string ServiceLog => Path.Combine(DataRoot, "logs", "service.log");
+    public string LauncherLog => Path.Combine(DataRoot, "logs", "launcher.log");
 
     public Process Start(out string version)
     {
@@ -105,6 +119,8 @@ internal sealed class ManagedRuntime : IDisposable
         start.Environment["TOOLHELPER_DATA_ROOT"] = Path.Combine(DataRoot, "data");
         start.Environment["TOOLHELPER_LOG_FILE"] = ServiceLog;
         start.Environment["TOOLHELPER_APP_VERSION"] = version;
+        start.Environment["TOOLHELPER_INSTALL_ROOT"] = Root;
+        start.Environment["TOOLHELPER_UPDATE_STATE_ROOT"] = Path.Combine(DataRoot, "state");
         start.Environment["TOOLHELPER_NODERED_INSTALLER"] = Path.Combine(Root, "runtime", "nodered", "install-runtime.ps1");
         start.Environment["TOOLHELPER_NODERED_ARTIFACT_ROOT"] = Path.Combine(DataRoot, "cache", "nodered", $"v{version}");
         start.Environment["TOOLHELPER_SHUTDOWN_TOKEN"] = token;
@@ -113,11 +129,13 @@ internal sealed class ManagedRuntime : IDisposable
         return process;
     }
 
-    public void SaveOwnership()
+    public void SaveOwnership(bool launcherReady = false)
     {
         // 同目录替换；若之前的启动器在写入时退出，不会留下半份有效的实例记录。
         var pending = StatePath + ".new";
         ValidateNoReparsePath(pending);
+        if (ownership == null) throw new IOException("缺少 Java 进程归属记录。");
+        ownership = ownership with { LauncherPid = launcherReady ? Environment.ProcessId : 0 };
         File.WriteAllText(pending, JsonSerializer.Serialize(ownership));
         File.Move(pending, StatePath, overwrite: true);
     }
@@ -137,6 +155,8 @@ internal sealed class ManagedRuntime : IDisposable
             if (!process.HasExited && process.StartTime.ToUniversalTime().Ticks == saved.StartTimeUtc
                     && string.Equals(process.MainModule?.FileName, saved.Executable, StringComparison.OrdinalIgnoreCase))
             {
+                // 保留进程句柄，接管的 Java 退出后仍可核实其退出码。
+                _ = process.SafeHandle;
                 ownership = saved;
                 return process;
             }
@@ -177,10 +197,10 @@ internal sealed class ManagedRuntime : IDisposable
         catch (SocketException error) when (error.SocketErrorCode == SocketError.ConnectionRefused) { return false; }
     }
 
-    public async Task StopAsync(Process process)
+    public async Task StopAsync(Process process, bool requireReady = true)
     {
         if (process.HasExited) return;
-        if (ownership == null || process.Id != ownership.Pid || !await IsReadyAsync(process.Id, Version))
+        if (ownership == null || process.Id != ownership.Pid || (requireReady && !await IsReadyAsync(process.Id, Version)))
         {
             if (process.HasExited) return;
             throw new IOException("无法确认本机端口上的服务属于此发布目录，未向其他服务发送关闭请求。");
@@ -194,6 +214,41 @@ internal sealed class ManagedRuntime : IDisposable
         catch (OperationCanceledException) { throw new IOException("等待 Java 服务退出超时，未强制结束进程。"); }
     }
 
+    public void TryStartUpdateHelper(Process exitedService)
+    {
+        string handoffPath = Path.Combine(DataRoot, "state", "app-update-handoff.json");
+        if (!File.Exists(handoffPath)) return;
+        ValidateNoReparsePath(handoffPath);
+        using var document = JsonDocument.Parse(File.ReadAllText(handoffPath));
+        var body = document.RootElement;
+        if (body.GetProperty("schemaVersion").GetInt32() != 1
+                || ownership == null || exitedService.Id != ownership.Pid || !exitedService.HasExited || exitedService.ExitCode != 0
+                || !UpdateHelper.MatchesService(body, ownership.Pid, ownership.Token, Version))
+            throw new IOException("更新交接与本次正常退出的服务不匹配。");
+        string taskId = body.GetProperty("taskId").GetString() ?? "";
+        string version = body.GetProperty("version").GetString() ?? "";
+        string digest = body.GetProperty("sha256").GetString() ?? "";
+        string installRoot = body.GetProperty("installRoot").GetString() ?? "";
+        if (!Guid.TryParseExact(taskId, "D", out _) || !Regex.IsMatch(version, @"\A(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\z")
+                || !Regex.IsMatch(digest, @"\A[0-9a-f]{64}\z") || !string.Equals(Path.GetFullPath(installRoot).TrimEnd(Path.DirectorySeparatorChar), Root, StringComparison.OrdinalIgnoreCase))
+            throw new IOException("更新交接身份不匹配，未修改安装文件。");
+        string helperDirectory = Path.Combine(DataRoot, "update-helper");
+        ValidateNoReparsePath(helperDirectory);
+        Directory.CreateDirectory(helperDirectory);
+        string helper = Path.Combine(helperDirectory, "ToolHelper_Web.exe");
+        ValidateNoReparsePath(helper);
+        File.Copy(Environment.ProcessPath!, helper, true);
+        using var current = Process.GetCurrentProcess();
+        using var ready = new EventWaitHandle(false, EventResetMode.ManualReset, UpdateHelper.ReadyEvent(taskId), out var created);
+        if (!created) throw new IOException("更新交接已被占用。");
+        var start = new ProcessStartInfo(helper) { UseShellExecute = false, WorkingDirectory = helperDirectory, CreateNoWindow = true };
+        start.ArgumentList.Add("--apply-update"); start.ArgumentList.Add(taskId); start.ArgumentList.Add(Root);
+        start.ArgumentList.Add(current.Id.ToString(CultureInfo.InvariantCulture));
+        start.ArgumentList.Add(current.StartTime.ToUniversalTime().Ticks.ToString(CultureInfo.InvariantCulture));
+        using var child = Process.Start(start) ?? throw new IOException("无法启动更新助手。");
+        if (!ready.WaitOne(TimeSpan.FromSeconds(10))) throw new IOException("更新助手未确认交接，请检查启动器日志。");
+        Log($"已交接应用更新 task={taskId} version={version}");
+    }
     public void Log(string message, Exception? error = null)
     {
         try
@@ -206,7 +261,7 @@ internal sealed class ManagedRuntime : IDisposable
         catch (Exception logError) when (logError is IOException or UnauthorizedAccessException) { Trace.TraceError(logError.Message); }
     }
 
-    public static void OpenBrowser() => Process.Start(new ProcessStartInfo(BaseUri.ToString()) { UseShellExecute = true })?.Dispose();
+    public static void OpenBrowser(bool showUpdate = false) => Process.Start(new ProcessStartInfo((showUpdate ? new Uri(BaseUri, "tools/version-update") : BaseUri).ToString()) { UseShellExecute = true })?.Dispose();
 
     // 从卷根开始逐层检查，拒绝目录联接、符号链接和其他重解析点。
     public static void ValidateNoReparsePath(string path)
@@ -235,18 +290,26 @@ internal sealed class LauncherContext : ApplicationContext
     private readonly System.Windows.Forms.Timer monitor = new() { Interval = 500 };
     private Process? service;
     private bool starting = true;
+    private readonly bool showUpdate;
     private bool stopping;
 
-    public LauncherContext(ManagedRuntime runtime)
+    public LauncherContext(ManagedRuntime runtime, bool showUpdate = false)
     {
         this.runtime = runtime;
+        this.showUpdate = showUpdate;
         open = menu.Items.Add("打开 ToolHelper_Web", null, (_, _) => Open());
         open.Enabled = false;
         menu.Items.Add("退出并停止本机服务", null, async (_, _) => await ExitAsync());
         tray = new NotifyIcon { Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!) ?? SystemIcons.Application,
             Text = "ToolHelper_Web 正在启动", ContextMenuStrip = menu, Visible = true };
         tray.DoubleClick += (_, _) => Open();
-        monitor.Tick += (_, _) => { if (!starting && !stopping && service is { HasExited: true }) ExitThread(); };
+        monitor.Tick += (_, _) => {
+            if (starting || stopping || service is not { HasExited: true }) return;
+            stopping = true;
+            try { runtime.TryStartUpdateHelper(service); }
+            catch (Exception error) { runtime.Log("更新交接失败，保持现有安装", error); MessageBox.Show(error.Message, "ToolHelper_Web 更新", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+            ExitThread();
+        };
         // 进入 WinForms 消息循环后再开始异步启动，确保托盘事件回到 UI 线程。
         Application.Idle += OnIdle;
     }
@@ -271,10 +334,12 @@ internal sealed class LauncherContext : ApplicationContext
                 if (service.HasExited) throw new IOException($"Java 服务退出，退出码 {service.ExitCode}。");
                 if (await runtime.IsReadyAsync(service.Id, version))
                 {
+                    // 仅托盘接管并确认服务就绪后，才允许 Java 发起下一次更新交接。
+                    runtime.SaveOwnership(launcherReady: true);
                     tray.Text = "ToolHelper_Web 正在运行";
                     runtime.Log($"服务已就绪 PID={service.Id}");
                     open.Enabled = true;
-                    Open();
+                    Open(showUpdate);
                     return;
                 }
                 await Task.Delay(500);
@@ -294,10 +359,10 @@ internal sealed class LauncherContext : ApplicationContext
         }
     }
 
-    private void Open()
+    private void Open(bool update = false)
     {
         if (!open.Enabled) return;
-        try { ManagedRuntime.OpenBrowser(); }
+        try { ManagedRuntime.OpenBrowser(update); }
         catch (Exception error) { MessageBox.Show($"无法打开默认浏览器：{error.Message}", "ToolHelper_Web"); }
     }
 
@@ -307,7 +372,12 @@ internal sealed class LauncherContext : ApplicationContext
         stopping = true;
         try
         {
-            if (service != null) await runtime.StopAsync(service);
+            if (service != null)
+            {
+                await runtime.StopAsync(service);
+                try { runtime.TryStartUpdateHelper(service); }
+                catch (Exception error) { runtime.Log("更新交接失败", error); MessageBox.Show(error.Message, "ToolHelper_Web 更新"); }
+            }
             ExitThread();
         }
         catch (Exception error)

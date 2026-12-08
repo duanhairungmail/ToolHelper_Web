@@ -40,9 +40,29 @@ public class OfficialDownloadClient implements AutoCloseable {
         this.properties = properties; this.http = http; this.clock = clock;
     }
     public byte[] metadata(URI uri) throws IOException, InterruptedException {
-        try (InputStream body = open(uri, Duration.ofSeconds(30), true)) {
-            byte[] bytes = await(transfers.submit(() -> body.readNBytes(2 * 1024 * 1024 + 1)), 30);
-            if (bytes.length > 2 * 1024 * 1024) throw new IOException("发布信息响应超限");
+        return boundedBody(uri, 2 * 1024 * 1024, true);
+    }
+
+    public record MetadataReply(byte[] body, String etag, boolean notModified) {}
+
+    /** 仅同源 GitHub API 会收到条件请求头，避免将上次响应的标识转发至资产地址。 */
+    public MetadataReply conditionalMetadata(URI uri, String etag) throws IOException, InterruptedException {
+        if (!"api.github.com".equals(uri.getHost())) throw new IllegalArgumentException("条件请求只支持 GitHub API");
+        var response = openResponse(uri, Duration.ofSeconds(30), true, etag);
+        try (InputStream body = response.body()) {
+            if (response.statusCode() == 304) return new MetadataReply(new byte[0], etag, true);
+            int limit = 2 * 1024 * 1024;
+            byte[] bytes = await(transfers.submit(() -> body.readNBytes(limit + 1)), 30);
+            if (bytes.length > limit) throw new IOException("官方响应超限");
+            String nextEtag = response.headers().firstValue("ETag").filter(value -> value.length() <= 256).orElse("");
+            return new MetadataReply(bytes, nextEtag, false);
+        }
+    }
+
+    public byte[] boundedBody(URI uri, int limit, boolean metadata) throws IOException, InterruptedException {
+        try (InputStream body = open(uri, Duration.ofSeconds(30), metadata)) {
+            byte[] bytes = await(transfers.submit(() -> body.readNBytes(limit + 1)), 30);
+            if (bytes.length > limit) throw new IOException("官方响应超限");
             return bytes;
         }
     }
@@ -51,6 +71,11 @@ public class OfficialDownloadClient implements AutoCloseable {
      * progress 接收已下载字节数与总字节数；本方法不执行解压或安装。
      */
     public void download(Asset asset, Path target, BiConsumer<Long, Long> progress) throws IOException, InterruptedException {
+        download(asset, target, properties.maxDownloadBytes(), progress);
+    }
+
+    public void download(Asset asset, Path target, long limit, BiConsumer<Long, Long> progress) throws IOException, InterruptedException {
+        if (asset.size() <= 0 || asset.size() > limit) throw new IOException("资产大小超出配额");
         SecurePaths.createDirectories(target.getParent());
         try (InputStream input = open(URI.create(asset.downloadUrl()), Duration.ofMinutes(30), false)) {
             Future<Long> transfer = transfers.submit(() -> {
@@ -64,7 +89,7 @@ public class OfficialDownloadClient implements AutoCloseable {
                         if (Thread.currentThread().isInterrupted()) throw new IOException("下载已中断");
                         downloaded += count;
                         // 在写入前检查累计大小，避免服务端发送超过声明长度或本地配额的数据。
-                        if (downloaded > asset.size() || downloaded > properties.maxDownloadBytes()) throw new IOException("下载内容超出声明长度/配额");
+                        if (downloaded > asset.size() || downloaded > limit) throw new IOException("下载内容超出声明长度/配额");
                         output.write(buffer, 0, count);
                         // 约每 0.5 秒回报进度，限制的是通知频率，不是网络下载速度。
                         if (System.nanoTime() - lastReported >= 500_000_000) {
@@ -91,18 +116,25 @@ public class OfficialDownloadClient implements AutoCloseable {
      * metadata 区分 GitHub API 的 JSON 信息和安装包二进制内容。
      */
     public InputStream open(URI start, Duration timeout, boolean metadata) throws IOException, InterruptedException {
+        return openResponse(start, timeout, metadata, "").body();
+    }
+
+    private HttpResponse<InputStream> openResponse(URI start, Duration timeout, boolean metadata, String etag)
+            throws IOException, InterruptedException {
         URI current = start;
         // 初次请求加最多 5 次重定向请求；每次发送前重新校验，防止跳向非白名单地址。
         for (int redirect = 0; redirect <= 5; redirect++) {
             validateUrl(current);
             requireRateLimitReady(current);
-            HttpRequest request = HttpRequest.newBuilder(current).timeout(timeout)
+            var request = HttpRequest.newBuilder(current).timeout(timeout)
                     .header("User-Agent", "ToolHelper_Web/0.1")
-                    .header("Accept", metadata ? "application/vnd.github+json" : "application/octet-stream").GET().build();
+                    .header("Accept", metadata ? "application/vnd.github+json" : "application/octet-stream").GET();
+            boolean conditional = !etag.isEmpty() && start.getHost().equals(current.getHost());
+            if (conditional) request.header("If-None-Match", etag);
             // 获取响应流后再由调用方读取；大文件不会在这里一次性进入内存。
             HttpResponse<InputStream> response;
             try {
-                response = http.send(request, HttpResponse.BodyHandlers.ofInputStream());
+                response = http.send(request.build(), HttpResponse.BodyHandlers.ofInputStream());
             } catch (IOException failure) {
                 // HttpClient 会包装代理选择器的异常，保留可展示给页面的配置错误。
                 for (Throwable cause = failure.getCause(); cause != null; cause = cause.getCause()) {
@@ -122,6 +154,7 @@ public class OfficialDownloadClient implements AutoCloseable {
                 current = current.resolve(location);
                 continue;
             }
+            if (status == 304 && conditional) return response;
             if (status != 200) {
                 response.body().close();
                 // 403 也可能是其他权限问题，只有配额耗尽或明确给出等待时间时才按限流处理。
@@ -138,7 +171,7 @@ public class OfficialDownloadClient implements AutoCloseable {
                 }
                 throw new ApiException(502, "UPSTREAM_FAILED", "官方下载服务返回 HTTP " + status, true);
             }
-            return response.body();
+            return response;
         }
         throw new IOException("官方下载重定向次数超限");
     }

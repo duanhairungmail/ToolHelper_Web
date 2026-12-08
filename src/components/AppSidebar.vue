@@ -31,8 +31,10 @@ function toggleGroup(group) {
 // 外部路由跳转也要显露当前入口，避免选中项被上一个分类或折叠组隐藏。
 watch(() => route.name, () => {
   const group = activeTool.value?.group
-  if (category.value && category.value !== group) category.value = group || ''
-  collapsedGroups.value = collapsedGroups.value.filter(item => item !== group)
+  if (group) {
+    if (category.value && category.value !== group) category.value = group
+    collapsedGroups.value = collapsedGroups.value.filter(item => item !== group)
+  }
   store.sidebarOpen = false
 })
 function toggleDirectory() {
@@ -50,8 +52,21 @@ function toggleDirectory() {
       <nav class="category-rail" aria-label="工具分类">
         <button class="category-button" :class="{ selected: !category }" :aria-pressed="!category" data-tip="全部工具" @click="chooseCategory('')"><Icon name="grid" :size="21" /><span>全部</span></button>
         <button v-for="item in categories" :key="item.name" class="category-button" :class="{ selected: category === item.name, 'contains-current': activeTool?.group === item.name }" :aria-pressed="category === item.name" :aria-label="item.name" :data-tip="item.name" @click="chooseCategory(item.name)"><Icon :name="item.icon" :size="21" /><span>{{ item.caption }}</span><i v-if="activeTool?.group === item.name" class="category-current"></i></button>
+        <RouterLink
+          :to="{ name: 'version-update' }"
+          class="category-button version-rail-link"
+
+          title="关于"
+          @click="store.sidebarOpen = false"
+        >
+          <Icon name="monitor" :size="21" />
+          <span>关于</span>
+        </RouterLink>
       </nav>
-      <div class="navigation-rail-bottom"><button class="rail-toggle" :aria-label="expanded ? '收起工具目录' : '展开工具目录'" :title="expanded ? '收起工具目录' : '展开工具目录'" :aria-expanded="expanded" @click="toggleDirectory"><Icon :name="expanded ? 'panelClose' : 'panelOpen'" :size="20" /></button><span class="rail-monogram">TH</span></div>
+      <div class="navigation-rail-bottom">
+        <button class="rail-toggle" :aria-label="expanded ? '收起工具目录' : '展开工具目录'" :title="expanded ? '收起工具目录' : '展开工具目录'" :aria-expanded="expanded" @click="toggleDirectory"><Icon :name="expanded ? 'panelClose' : 'panelOpen'" :size="20" /></button>
+        <span class="rail-monogram">TH</span>
+      </div>
     </div>
 
     <div v-if="expanded" class="tool-directory">
@@ -61,7 +76,19 @@ function toggleDirectory() {
         <section v-for="group in groups" :key="group" class="directory-group">
           <button class="directory-group-heading" :aria-expanded="!collapsedGroups.includes(group)" @click="toggleGroup(group)"><span>{{ group }}</span><span class="group-ending">{{ matching.filter(tool => tool.group === group).length }}<Icon name="down" :size="12" :class="{ rotated: collapsedGroups.includes(group) }" /></span></button>
           <div v-if="!collapsedGroups.includes(group)" class="directory-items">
-            <RouterLink v-for="tool in matching.filter(item => item.group === group)" :key="tool.id" class="directory-tool" :class="{ active: route.name === tool.id }" :aria-current="route.name === tool.id ? 'page' : undefined" :to="`/tools/${tool.id}`" @click="store.sidebarOpen = false"><span class="tool-icon"><Icon :name="icons[tool.id]" :size="18" /></span><span class="tool-name">{{ tool.name }}</span><Icon v-if="route.name === tool.id" name="chevron" :size="13" class="tool-chevron" /></RouterLink>
+            <RouterLink
+              v-for="tool in matching.filter(item => item.group === group)"
+              :key="tool.id"
+              class="directory-tool"
+              :class="{ active: route.name === tool.id }"
+              :aria-current="route.name === tool.id ? 'page' : undefined"
+              :to="`/tools/${tool.id}`"
+              @click="store.sidebarOpen = false"
+            >
+              <span class="tool-icon"><Icon :name="icons[tool.id]" :size="18" /></span>
+              <span class="tool-name">{{ tool.name }}</span>
+              <Icon v-if="route.name === tool.id" name="chevron" :size="13" class="tool-chevron" />
+            </RouterLink>
           </div>
         </section>
       </nav>
@@ -80,9 +107,12 @@ button { font:inherit; cursor:pointer; }
 .category-rail { display:flex; flex-direction:column; gap:10px; }
 .category-button { position:relative; width:48px; min-height:57px; padding:9px 0 7px; border:1px solid transparent; border-radius:10px; background:transparent; color:#172033; display:flex; flex-direction:column; align-items:center; gap:6px; }
 .category-button>span { font-size:9px; line-height:1; }
+.version-rail-link { text-decoration:none; }
+.category-button.version-rail-link:hover { background:transparent; }
+.version-rail-link[aria-current="page"] { font-weight:600; }
 .category-button:hover { background:#f0f0fa; color:var(--nav-accent); }
-.category-button.selected { background:#eeedfd; color:var(--nav-accent); border-color:#172033; }
-.category-button.selected:before { content:''; position:absolute; left:-12px; top:16px; height:23px; width:3px; background:var(--nav-accent); border-radius:0 3px 3px 0; }
+.category-button.selected, .category-button.selected:hover { background:transparent; color:var(--nav-accent); border-color:transparent; }
+.category-button.selected:before { display:none; }
 .category-current { position:absolute; right:6px; top:7px; width:4px; height:4px; border-radius:50%; background:var(--nav-accent); }
 .navigation-rail-bottom { margin-top:auto; display:flex; flex-direction:column; align-items:center; gap:19px; padding-top:24px; }
 .rail-toggle { border:0; background:transparent; color:#172033; width:38px; height:36px; border-radius:8px; display:grid; place-items:center; }
@@ -125,6 +155,11 @@ button:focus-visible,a:focus-visible { outline:3px solid #b5b7ff; outline-offset
   .navigation-backdrop { display:block; position:fixed; inset:0; z-index:35; padding:0; border:0; background:rgb(25 28 50 / 25%); }
   .directory-close { display:grid; place-items:center; }
 }
-@media(max-width:760px) { .navigation-rail { width:60px; } .category-button.selected:before { left:-7px; } }
+@media(max-width:760px) { .navigation-rail { width:60px; } }
+/* 短窗口仍可滚动到分类栏末尾的版本入口。 */
+@media(max-height:650px) {
+  .navigation-rail { overflow:hidden auto; scrollbar-width:thin; }
+  .navigation-logo,.rail-separator,.category-rail,.navigation-rail-bottom { flex-shrink:0; }
+}
 @media(prefers-reduced-motion:reduce) { * { transition:none!important; } }
 </style>

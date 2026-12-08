@@ -21,6 +21,8 @@ import tools.jackson.databind.json.JsonMapper;
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class LocalRequestFilter extends OncePerRequestFilter {
     public static final String REQUEST_ID = "toolhelper.requestId";
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.toolhelper.appupdate.AppUpdateMaintenance appUpdateMaintenance;
     private final ToolHelperProperties properties;
     private final JsonMapper json;
     private final String token;
@@ -98,10 +100,24 @@ public class LocalRequestFilter extends OncePerRequestFilter {
             if (body.length > limit) {
                 reject(response, id, 413, "REQUEST_TOO_LARGE", "请求体超出限制"); return;
             }
-            chain.doFilter(buffered(request, body), response);
+            admit(buffered(request, body), response, chain, id);
             return;
         }
-        chain.doFilter(request, response);
+        admit(request, response, chain, id);
+    }
+
+    private void admit(HttpServletRequest request, HttpServletResponse response, FilterChain chain, String id)
+            throws IOException, ServletException {
+        if (appUpdateMaintenance == null || request.getRequestURI().startsWith("/api/v1/app-update/")) {
+            chain.doFilter(request, response);
+            return;
+        }
+        if (!appUpdateMaintenance.enterRequest()) {
+            reject(response, id, 409, "APP_UPDATE_IN_PROGRESS", "正在应用更新，本机服务即将重启");
+            return;
+        }
+        try { chain.doFilter(request, response); }
+        finally { appUpdateMaintenance.leaveRequest(); }
     }
 
     private static boolean allowedHost(HttpServletRequest request) {

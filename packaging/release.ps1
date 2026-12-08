@@ -65,8 +65,15 @@ try {
             if ($_.ToString().Trim() -match $frontendSummaryPattern) { $Matches.summary }
         } | Select-Object -Last 1
         if (-not $frontendTestSummary) { throw '无法从 npm test 输出中读取测试摘要。' }
-        npm run build
-        if ($LASTEXITCODE -ne 0) { throw 'npm run build 失败。' }
+        # 前端使用实际发布版本，与 JAR 及 ZIP 保持一致。
+        $previousFrontendVersion = $env:VITE_TOOLHELPER_VERSION
+        try {
+            $env:VITE_TOOLHELPER_VERSION = $Version
+            npm run build
+            if ($LASTEXITCODE -ne 0) { throw 'npm run build 失败。' }
+        } finally {
+            $env:VITE_TOOLHELPER_VERSION = $previousFrontendVersion
+        }
     } finally { Pop-Location }
 
     Write-Host '[2/8] Java 测试与打包'

@@ -4,10 +4,22 @@ import AppSidebar from '@/components/AppSidebar.vue'
 import AppStatusBar from '@/components/AppStatusBar.vue'
 import { useAppStore } from '@/stores/app'
 const store = useAppStore()
-defineProps({ tool: { type: Object, required: true } })
+defineProps({
+  tool: { type: Object, required: true },
+  showStatus: { type: Boolean, default: true }
+})
 </script>
 
-<template><div class="app" :class="{ 'directory-collapsed': !store.sidebarExpanded, 'blue-workbench': ['druid', 'kylin'].includes(tool.id) }"><AppSidebar /><main class="workspace"><AppHeader :tool="tool" /><div class="screen-content"><slot /></div><AppStatusBar /></main></div></template>
+<template>
+  <div class="app" :class="{ 'directory-collapsed': !store.sidebarExpanded, 'blue-workbench': ['druid', 'kylin'].includes(tool.id) }">
+    <AppSidebar />
+    <main class="workspace">
+      <AppHeader :tool="tool" />
+      <div class="screen-content"><slot /></div>
+      <AppStatusBar v-if="showStatus" />
+    </main>
+  </div>
+</template>
 
 <style scoped>
 .app { grid-template-columns:310px minmax(0,1fr); }
@@ -17,9 +29,9 @@ defineProps({ tool: { type: Object, required: true } })
 .blue-workbench .screen-content { background:#fff; }
 .blue-workbench :deep(.navigation-shell) { --nav-accent:#377bcb; --nav-line:#e6ebf2; }
 .blue-workbench :deep(.navigation-rail) { background:#fff; }
-.blue-workbench :deep(.category-button.selected),
 .blue-workbench :deep(.rail-toggle:hover) { background:#edf4fd; color:#377bcb; border-color:#4b5563; }
 .blue-workbench :deep(.category-button:hover) { background:#f4f8ff; color:#377bcb; }
+.blue-workbench :deep(.category-button.selected:hover) { background:transparent; color:#377bcb; border-color:transparent; }
 .blue-workbench :deep(.rail-monogram) { background:#edf4fd; border-color:#4b5563; color:#6a87ab; }
 .blue-workbench :deep(.directory-tool:hover) { background:#f4f8ff; color:#3266c7; }
 .blue-workbench :deep(.directory-tool.active) { background:#eef4fc; color:#377bcb; border-color:#4b5563; }

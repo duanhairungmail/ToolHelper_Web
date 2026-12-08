@@ -51,6 +51,16 @@ pwsh -File packaging/release.ps1
 
 前端未引入 UI 组件库。Node-RED 的独立 Node.js 宿主及依赖位于 `runtime-nodered/`，与 Vue 的依赖分开维护。
 
+## 版本更新
+
+在最左侧分类栏中，“关于”位于“调试”正下方。点击可打开 `/tools/version-update` 查看当前版本，窄屏可通过“菜单”访问。
+
+点击“检查更新”查询项目 GitHub 正式版。发现更高版本后，先确认“下载并校验更新”，再确认“应用更新并重启”。应用前请结束工具任务、串口、MQTT 和 Node-RED 等活动会话。启动器验证新服务就绪后会重新打开版本页，显示更新结果。新服务未通过健康检查时尝试回滚，恢复状态无法确认时会提示保留备份并查看日志。
+
+自动更新适用于由支持更新的启动器运行、安装清单可验证且目录可写的 Windows x64 ZIP 安装。已有的 `1.0.1` 发布包需首次手动升级到包含新启动器的完整 ZIP。开发环境可检查版本。开发构建读取根目录 `VERSION`，发布脚本使用实际打包版本，包括通过 `-Version` 指定的版本。
+
+用户数据存放于 `%LOCALAPPDATA%\ToolHelper_Web`，文件替换范围由安装清单限定。更新任务和事务记录分别位于该目录下的 `data\app-update` 和 `state`，启动器日志为 `logs\launcher.log`。SHA-256 用于验证安装包完整性。
+
 ## 工具入口与实现状态
 
 以下状态以当前 Vue 应用源码为准。全部入口均可通过侧边栏访问，默认页面为 `/tools/remote`。
@@ -306,7 +316,7 @@ tools.js ──→ router/index.js ──→ ToolView.vue
                                     └─ ToolContent.vue
 ```
 
-所有工具路由当前共用 `ToolView.vue`，由路由的 `meta.tool` 确定当前工具，再通过 `toolId` 选择 `ToolContent.vue` 中对应的内容分支。
+所有工具路由当前共用 `ToolView.vue`，由路由的 `meta.tool` 确定当前工具，版本更新页使用 `VersionUpdateView.vue`，其他工具通过 `toolId` 选择 `ToolContent.vue` 中对应的内容分支。
 
 ### 状态与公共能力
 

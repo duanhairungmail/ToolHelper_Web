@@ -1,6 +1,8 @@
 package com.toolhelper.plugin.electerm;
 
 import com.toolhelper.config.ToolHelperProperties;
+import com.toolhelper.plugin.common.OfficialDownloadClient;
+import java.net.URI;
 import com.toolhelper.support.ApiException;
 import com.toolhelper.support.SecurePaths;
 import java.io.*;
@@ -117,6 +119,22 @@ class ReleaseRateLimitTest {
             assertEquals("hello", Files.readString(archive));
             verifyRequests(2);
         } finally { client.close(); }
+    }
+
+    @Test void githubMetadataRevalidatesWithThePreviousEtag() throws Exception {
+        String etag = "W/\"fixture\"";
+        respond(response(200, Map.of("ETag", etag), "{}"), response(304, Map.of(), ""));
+        URI uri = URI.create("https://api.github.com/repos/duanhairungmail/ToolHelper_Web/releases/latest");
+        try (var downloads = new OfficialDownloadClient(ToolHelperProperties.forTests(root), http, clock)) {
+            var first = downloads.conditionalMetadata(uri, "");
+            assertFalse(first.notModified());
+            assertEquals(etag, first.etag());
+            var second = downloads.conditionalMetadata(uri, first.etag());
+            assertTrue(second.notModified());
+            assertEquals(0, second.body().length);
+            verify(http).send(argThat(request -> request.headers().firstValue("If-None-Match").equals(Optional.of(etag))),
+                    org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<InputStream>>any());
+        }
     }
 
     @SafeVarargs
