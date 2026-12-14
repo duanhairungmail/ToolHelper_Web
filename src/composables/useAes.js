@@ -2,14 +2,14 @@ import { onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { aesApi } from '../api/aes.js'
 
 export function createAesDraft() {
-  return reactive({ operation: 'encrypt', profile: 'STANDARD', mode: 'GCM', keyBits: 256, padding: 'NONE',
-    charset: 'UTF-8', key: '', keyFormat: 'HEX', ivMode: 'AUTO', iv: '', ivFormat: 'HEX',
+  return reactive({ operation: 'encrypt', mode: 'CBC', keyBits: 256, padding: 'PKCS7',
+    charset: 'UTF-8', key: '32DGoR8HdfIiw1judwJHY&^%1_aFSSJw', keyFormat: 'TEXT', ivMode: 'MANUAL', iv: '32DGoR8HdfIiw1ju', ivFormat: 'TEXT',
     aad: '', aadFormat: 'TEXT', input: '', inputFormat: 'TEXT', outputFormat: 'BASE64' })
 }
 
 export function useAes(api = aesApi, draft = createAesDraft()) {
   const capabilities = ref(null), result = ref(null), error = ref(null), pending = ref(false), notice = ref('')
-  const keyVisible = ref(false), aadOpen = ref(false), disposed = ref(false), randomPending = ref(false)
+  const aadOpen = ref(false), disposed = ref(false), randomPending = ref(false)
   let version = 0, operationController, loadController, randomController
 
   function invalidate() {
@@ -32,14 +32,14 @@ export function useAes(api = aesApi, draft = createAesDraft()) {
 
   function requestBody() {
     const decrypting = draft.operation === 'decrypt'
-    const ivExcluded = draft.mode === 'ECB' || (draft.profile === 'LEGACY_TOOLHELPER' && draft.mode === 'GCM')
+    const ivExcluded = draft.mode === 'ECB'
     return {
-      profile: draft.profile, mode: draft.mode, keyBits: Number(draft.keyBits), padding: draft.padding,
+      profile: 'STANDARD', mode: draft.mode, keyBits: Number(draft.keyBits), padding: draft.padding,
       charset: draft.charset, key: draft.key, keyFormat: draft.keyFormat,
       ivMode: ivExcluded ? null : decrypting ? 'MANUAL' : draft.ivMode,
       iv: ivExcluded || draft.ivMode === 'AUTO' && !decrypting ? null : draft.iv,
       ivFormat: ivExcluded || draft.ivMode === 'AUTO' && !decrypting ? null : draft.ivFormat,
-      aad: draft.mode === 'GCM' && draft.profile === 'STANDARD' ? draft.aad : '',
+      aad: draft.mode === 'GCM' ? draft.aad : '',
       aadFormat: draft.aadFormat,
       input: draft.input, inputFormat: draft.inputFormat, outputFormat: draft.outputFormat,
       manualRiskConfirmed: draft.ivMode === 'MANUAL'
@@ -93,24 +93,23 @@ export function useAes(api = aesApi, draft = createAesDraft()) {
     if (!result.value) return
     const currentResult = result.value
     if (draft.operation === 'encrypt') {
-      draft.operation = 'decrypt'; draft.profile = 'STANDARD'; draft.input = currentResult.output
+      draft.operation = 'decrypt'; draft.input = currentResult.output
       draft.inputFormat = currentResult.outputFormat
       if (draft.mode !== 'ECB') { draft.iv = currentResult.ivHex; draft.ivFormat = 'HEX'; draft.ivMode = 'MANUAL' }
       draft.outputFormat = 'TEXT'
     } else {
-      draft.operation = 'encrypt'; draft.profile = 'STANDARD'; draft.input = currentResult.output
+      draft.operation = 'encrypt'; draft.input = currentResult.output
       draft.inputFormat = draft.outputFormat
-      if (draft.mode !== 'ECB') { draft.iv = ''; draft.ivMode = 'AUTO' }
       draft.outputFormat = 'BASE64'
     }
     notice.value = '结果已转入输入区，请核对参数后再执行。'
   }
 
   function clearContent() { draft.input = ''; result.value = null; error.value = null; notice.value = '输入和结果已清空，参数保留。' }
-  function clearKey() { draft.key = ''; keyVisible.value = false; notice.value = 'KEY已从当前页面清除。' }
+  function clearKey() { draft.key = ''; notice.value = 'KEY已从当前页面清除。' }
   function reset() {
-    if ((draft.key || draft.input || result.value) && !globalThis.confirm?.('将清除当前输入、结果和KEY，并恢复默认参数。是否继续？')) return
-    invalidate(); Object.assign(draft, createAesDraft()); keyVisible.value = false; aadOpen.value = false; notice.value = '参数已恢复为默认值。'
+    if ((draft.key || draft.input || result.value) && !globalThis.confirm?.('将清除当前输入和结果，并恢复默认参数（包含默认KEY和IV）。是否继续？')) return
+    invalidate(); Object.assign(draft, createAesDraft()); aadOpen.value = false; notice.value = '参数已恢复为默认值。'
   }
 
   onMounted(load)
@@ -119,6 +118,6 @@ export function useAes(api = aesApi, draft = createAesDraft()) {
     draft.key = ''; draft.iv = ''; draft.aad = ''; draft.input = ''; result.value = null
   })
 
-  return { draft, capabilities, result, error, pending, randomPending, notice, keyVisible, aadOpen, load, run, generateRandom,
+  return { draft, capabilities, result, error, pending, randomPending, notice, aadOpen, load, run, generateRandom,
     copy, download, resultToInput, clearContent, clearKey, reset }
 }

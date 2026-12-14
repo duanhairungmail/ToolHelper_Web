@@ -65,7 +65,7 @@ public final class AesService {
         result.put("modes", List.copyOf(supportedKeyBits.keySet())); result.put("modeKeyBits", Map.copyOf(supportedKeyBits));
         result.put("keyBits", KEY_BITS.stream().filter(bits -> supportedKeyBits.values().stream().anyMatch(list -> list.contains(bits))).toList());
         result.put("charsets", charsets); result.put("formats", List.of("TEXT", "HEX", "BASE64"));
-        result.put("defaultMode", "GCM"); result.put("defaultKeyBits", 256); result.put("maxInputBytes", MAX_INPUT_BYTES);
+        result.put("defaultMode", "CBC"); result.put("defaultKeyBits", 256); result.put("maxInputBytes", MAX_INPUT_BYTES);
         result.put("maxAadBytes", MAX_AAD_BYTES); result.put("gcmTagBits", 128); result.put("legacyDecrypt", true);
         result.put("roundTripPlaintextLimits", Map.of("GCM", MAX_INPUT_BYTES - GCM_TAG_BYTES, "PKCS7", MAX_INPUT_BYTES - 1, "NONE", MAX_INPUT_BYTES));
         result.put("gcmLayout", "CIPHERTEXT_THEN_TAG"); result.put("maxConcurrent", 2);
@@ -179,12 +179,14 @@ public final class AesService {
         boolean block = Set.of("CBC", "ECB").contains(request.mode());
         if (block ? !Set.of("PKCS7", "NONE").contains(request.padding()) : !request.padding().equals("NONE"))
             throw invalid("AES_INVALID_PARAMETERS", "填充方式与运算模式不匹配");
-        if (!Set.of("TEXT", "HEX", "BASE64").contains(request.keyFormat()) || !Set.of("HEX", "BASE64").contains(request.outputFormat()))
-            throw invalid("AES_INVALID_PARAMETERS", "KEY或密文输出格式无效");
+        if (!Set.of("TEXT", "HEX", "BASE64").contains(request.keyFormat()))
+            throw invalid("AES_INVALID_PARAMETERS", "KEY格式无效");
+        if (encrypt && !Set.of("HEX", "BASE64").contains(request.outputFormat()))
+            throw invalid("AES_INVALID_PARAMETERS", "加密结果格式仅支持HEX或BASE64");
         if (encrypt && !Set.of("TEXT", "HEX", "BASE64").contains(request.inputFormat())) throw invalid("AES_INVALID_PARAMETERS", "加密输入格式无效");
         if (!encrypt && !Set.of("HEX", "BASE64").contains(request.inputFormat())) throw invalid("AES_INVALID_PARAMETERS", "解密密文只支持HEX或BASE64");
-        if (!encrypt && request.outputFormat().equals("BASE64") && request.mode().equals("GCM")) { /* ciphertext output is also valid */ }
-        if (!Set.of("HEX", "BASE64", "TEXT").contains(request.outputFormat())) throw invalid("AES_INVALID_PARAMETERS", "解密输出格式无效");
+        if (!encrypt && !Set.of("HEX", "BASE64", "TEXT").contains(request.outputFormat()))
+            throw invalid("AES_INVALID_PARAMETERS", "解密输出格式无效");
         boolean embeddedNonce = !encrypt && request.profile().equals("LEGACY_TOOLHELPER") && request.mode().equals("GCM");
         if (request.mode().equals("ECB") || embeddedNonce) {
             if (request.ivMode() != null || request.iv() != null || request.ivFormat() != null)

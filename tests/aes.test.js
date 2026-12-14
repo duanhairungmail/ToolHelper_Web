@@ -37,8 +37,12 @@ test('只显式点击才运行；请求参数正确且编辑输入会立即使�
     await settle()
     assert.equal(vm.state.result.value, null)
     await vm.state.run()
-    assert.equal(submitted.mode, 'GCM')
-    assert.equal(submitted.ivMode, 'AUTO')
+    assert.equal(submitted.mode, 'CBC')
+    assert.equal(submitted.ivMode, 'MANUAL')
+    assert.equal(submitted.padding, 'PKCS7')
+    assert.equal(submitted.keyFormat, 'TEXT')
+    assert.equal(submitted.iv, '32DGoR8HdfIiw1ju')
+    assert.equal(submitted.ivFormat, 'TEXT')
     assert.equal(submitted.outputFormat, 'BASE64')
     assert.equal(vm.state.result.value.output, 'c2VjcmV0')
     draft.input = 'changed'
@@ -49,6 +53,16 @@ test('只显式点击才运行；请求参数正确且编辑输入会立即使�
 test('迟到的加密响应不能覆盖新输入，离开页面会取消请求', async () => {
   let finish, requestSignal
   const draft = createAesDraft()
+  assert.equal(draft.mode, 'CBC')
+  assert.equal(draft.keyBits, 256)
+  assert.equal(draft.padding, 'PKCS7')
+  assert.equal(draft.charset, 'UTF-8')
+  assert.equal(draft.inputFormat, 'TEXT')
+  assert.equal(draft.key, '32DGoR8HdfIiw1judwJHY&^%1_aFSSJw')
+  assert.equal(draft.keyFormat, 'TEXT')
+  assert.equal(draft.ivMode, 'MANUAL')
+  assert.equal(draft.iv, '32DGoR8HdfIiw1ju')
+  assert.equal(draft.ivFormat, 'TEXT')
   draft.key = '00'.repeat(32); draft.input = 'first'
   const vm = mount({ capabilities: async () => ({}), encrypt: (_, signal) => { requestSignal = signal; return new Promise(resolve => { finish = resolve }) } }, draft)
   await settle()

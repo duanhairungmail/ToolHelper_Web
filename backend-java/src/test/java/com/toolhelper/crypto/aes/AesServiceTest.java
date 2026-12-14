@@ -41,6 +41,24 @@ class AesServiceTest {
         assertEquals("874d6191b620e3261bef6864990db6ce", service.encrypt(request("CTR", "NONE", key, 128, counter, plain, "HEX", "HEX")).get("output"));
     }
 
+    @Test void matchesUserProvidedAes256CbcTextKeyAndIvExample() {
+        String key = "32DGoR8HdfIiw1judwJHY&^%1_aFSSJw";
+        String iv = "32DGoR8HdfIiw1ju";
+        var encryptAdmin = new CryptoRequest("STANDARD", "CBC", 256, "PKCS7", "UTF-8", key, "TEXT",
+                "MANUAL", iv, "TEXT", "", "TEXT", "admin", "TEXT", "BASE64", false);
+        var encryptPassword = new CryptoRequest("STANDARD", "CBC", 256, "PKCS7", "UTF-8", key, "TEXT",
+                "MANUAL", iv, "TEXT", "", "TEXT", "Sqy@123123", "TEXT", "BASE64", false);
+        assertEquals("vBjSYLxRX/iZqj/YpfAzOw==", service.encrypt(encryptAdmin).get("output"));
+        assertEquals("iRIt5TdmNYl7PuFWcYhCtA==", service.encrypt(encryptPassword).get("output"));
+
+        var decryptAdmin = new CryptoRequest("STANDARD", "CBC", 256, "PKCS7", "UTF-8", key, "TEXT",
+                "MANUAL", iv, "TEXT", "", "TEXT", "vBjSYLxRX/iZqj/YpfAzOw==", "BASE64", "TEXT", false);
+        var decryptPassword = new CryptoRequest("STANDARD", "CBC", 256, "PKCS7", "UTF-8", key, "TEXT",
+                "MANUAL", iv, "TEXT", "", "TEXT", "iRIt5TdmNYl7PuFWcYhCtA==", "BASE64", "TEXT", false);
+        assertEquals("admin", service.decrypt(decryptAdmin).get("output"));
+        assertEquals("Sqy@123123", service.decrypt(decryptPassword).get("output"));
+    }
+
     @Test void validatesBytesStrictlyAndKeepsStandardKeysUnmodified() {
         var shortKey = request("GCM", "NONE", "00", 128, ZERO_IV, "", "HEX", "HEX");
         assertEquals("AES_INVALID_KEY_LENGTH", assertThrows(ApiException.class, () -> service.encrypt(shortKey)).code());
