@@ -10,10 +10,14 @@
 
 ## 打包发布（Windows x64）
 
-在打包电脑上先安装 [PowerShell 7](https://learn.microsoft.com/powershell/scripting/install/install-powershell-on-windows)，再双击 [`packaging/release.bat`](packaging/release.bat) 选择打包模式。入口会查找标准安装目录及 `PATH`，Windows 自带的 PowerShell 5.1 不能替代。
+打包脚本和启动器源码仅保存在打包电脑的 `packaging/` 目录中，克隆仓库后需要另行准备。以下步骤适用于已备好该目录的电脑。
+
+先安装 [PowerShell 7](https://learn.microsoft.com/powershell/scripting/install/install-powershell-on-windows)，再双击 `packaging/release.bat` 选择打包模式。入口会查找标准安装目录及 `PATH`，Windows 自带的 PowerShell 5.1 不能替代。
 
 - **正式打包**：输入版本号（回车沿用 `VERSION`）。有未提交改动时，脚本会列出文件；在另一窗口手动提交，回到这里按回车复查。工作树干净且提交中的 `VERSION` 与所选版本一致后才开始构建。等待时输入 `Q` 可取消，已写入的 `VERSION` 会保留。
 - **本地试打包**：输入临时候选版本（如 `1.0.1-rc.1`），可用当前未提交的代码打包，不修改 `VERSION`。
+
+菜单会在写入版本号前检查本项目的前端服务，构建脚本在 `npm ci` 前再次检查。发现占用时，可在原终端按 Ctrl+C 后输入 `R` 复查，也可输入 `Y` 关闭列出的 Vite 服务并继续。直接回车取消打包。无法确认属于本项目 Vite 的占用需要手动处理。
 
 成功后自动打开 `release/`，窗口暂停以便查看结果。两种模式都不会覆盖同版本产物，也不会提交、上传或推送。也可以在仓库根目录直接运行构建脚本：
 
