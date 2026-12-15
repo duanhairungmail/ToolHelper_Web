@@ -6,7 +6,6 @@ backend-java/target/
 .m2-cache/
 .runtime/
 
-packaging/launcher/bin/
-packaging/launcher/obj/
+/packaging/
 release/
 demos/
