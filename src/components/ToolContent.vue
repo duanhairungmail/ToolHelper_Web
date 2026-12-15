@@ -1,17 +1,14 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, defineAsyncComponent, ref } from 'vue'
 import BasePanel from './BasePanel.vue'
 import LogDrawer from './LogDrawer.vue'
-import RemoteTool from './RemoteTool.vue'
-import DatabaseTool from './DatabaseTool.vue'
 import ApiValidationTool from './ApiValidationTool.vue'
 import DeviceMacTool from './DeviceMacTool.vue'
 import DruidScanTool from './DruidScanTool.vue'
 import KylinOpsTool from './KylinOpsTool.vue'
 import SerialTool from './SerialTool.vue'
 import ModbusTool from './ModbusTool.vue'
-import EarlyModbusMqttTool from './EarlyModbusMqttTool.vue'
-import MeterIoMqttTool from './MeterIoMqttTool.vue'
+import MqttWorkbench from './MqttWorkbench.vue'
 import PingTool from './PingTool.vue'
 import CronTool from './CronTool.vue'
 import SqlTool from './SqlTool.vue'
@@ -20,12 +17,14 @@ import NodeRedTool from './NodeRedTool.vue'
 import { useLogDrawer } from '@/composables/useLogDrawer'
 import { useAppStore } from '@/stores/app'
 
+const RemoteTool = defineAsyncComponent(() => import('./RemoteTool.vue'))
+const DatabaseTool = defineAsyncComponent(() => import('./DatabaseTool.vue'))
 const props = defineProps({ toolId: { type: String, required: true } })
 const store = useAppStore()
 const { expanded, lines, append, clear } = useLogDrawer(['[10:24:18] 页面已就绪'])
 const rawExpanded = ref(false)
 
-const hasLog = computed(() => ['remote', 'database', 'api'].includes(props.toolId))
+const hasLog = computed(() => props.toolId === 'api')
 
 function runAction(message) {
   append(message)
@@ -47,8 +46,7 @@ function runAction(message) {
 
     <ModbusTool v-else-if="toolId === 'modbus'" />
 
-    <EarlyModbusMqttTool v-else-if="toolId === 'early-modbus-mqtt'" />
-    <MeterIoMqttTool v-else-if="toolId === 'meter-io-mqtt'" />
+    <MqttWorkbench v-else-if="toolId === 'early-modbus-mqtt' || toolId === 'meter-io-mqtt'" :tool-id="toolId" />
 
     <template v-else-if="toolId === 'modbus-placeholder'">
       <div class="equal-columns"><BasePanel title="串口与协议" description="支持申弘版与南瑞怡和版 Modbus RTU。"><div class="form-grid two"><label class="field"><span>协议</span><select class="input"><option>申弘版</option><option>南瑞怡和版</option></select></label><label class="field"><span>串口号</span><select class="input"><option>COM3</option><option>COM5</option></select></label><label class="field"><span>波特率</span><select class="input"><option>9600</option><option>115200</option></select></label><label class="field"><span>设备地址</span><input class="input" value="1"></label></div><div class="button-row top-gap"><button class="btn btn-primary">打开串口</button><button class="btn btn-secondary">扫描设备</button><button class="btn btn-secondary">读取当前设备</button></div></BasePanel><BasePanel title="设备列表"><table><thead><tr><th>地址</th><th>序列号</th><th>在线</th></tr></thead><tbody><tr><td colspan="3" class="muted">打开串口后扫描站端下辖设备</td></tr></tbody></table></BasePanel></div><BasePanel title="解析结果" class="top-gap"><pre class="result-box">（未选中设备）</pre></BasePanel><section class="detail-drawer"><header class="drawer-head"><strong>原始报文</strong><div class="button-row"><button class="btn btn-ghost">清空</button><button class="btn btn-ghost" @click="rawExpanded = !rawExpanded">{{ rawExpanded ? '收起报文' : '展开报文' }}</button></div></header><div v-show="rawExpanded" class="drawer-body"><pre class="terminal-box">等待 Modbus RTU 通信...</pre></div></section>

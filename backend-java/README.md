@@ -281,9 +281,9 @@ electerm 保留原接口，由薄适配器复用公共能力。任务新增 `plu
 
 首次下载、卸载后重装和更新都通过 `t8y2/dbx` 的 `/releases/latest` 选择官方最新正式版。只接受与发行标签对应的 `DBX_<版本>_x64-portable.zip`，要求有官方 SHA-256；不接受 `.zip.sig`、安装器或其他架构。最新版缺包、摘要缺失或解包校验失败时报告原因，保留当前安装。
 
-包内须包含五个平铺文件：`DBX.exe`、空的 `portable.dbx`、`portable-update.json`、`LICENSE`、`README.md`。更新器元数据须声明 schema 1、x64 和 `DBX.exe`，可执行文件 SHA-256 须一致。包内版本须等于发行标签的数字部分，或是同一个版本号加官方 `-beta.日期.构建号` 后缀，已用 `v0.6.72` 和 `v0.6.77` 实包验证。确认下载时显示发行标签，通过解包校验后才记录并显示实际包内版本。
+包内必须平铺 `DBX.exe`、空的 `portable.dbx`、`portable-update.json`、`LICENSE`、`README.md`。仅允许额外包含 `NOTICE`（已用 `v0.6.81` 实包验证），存在时同样记录并校验摘要。更新器元数据须声明 schema 1、x64 和 `DBX.exe`，可执行文件 SHA-256 须一致。包内版本须等于发行标签的数字部分，或是同一个版本号加官方 `-beta.日期.构建号` 后缀。确认下载时显示发行标签，通过解包校验后才记录并显示实际包内版本。
 
-`toolhelper.dbx.supported-versions` 仅限制带参连接，安装与普通启动不受此名单影响。当前名单包含 `v0.6.72` 和 `v0.6.77`，真实数据库连接效果仍需在 DBX 中确认。
+`toolhelper.dbx.supported-versions` 仅限制带参连接，安装与普通启动不受此名单影响。当前名单包含 `v0.6.72`、`v0.6.77` 和 `v0.6.81`。已核对 v0.6.81 的深链解析源码，真实数据库连接效果仍需在 DBX 中确认。
 
 ```text
 <dataRoot>/
@@ -293,7 +293,7 @@ electerm 保留原接口，由薄适配器复用公共能力。任务新增 `plu
 │  ├─ current/
 │  │  ├─ install.json              # 标识、修订、包内版本、文件清单与摘要
 │  │  └─ app/
-│  │     ├─ DBX.exe / portable.dbx / portable-update.json / LICENSE / README.md
+│  │     ├─ DBX.exe / portable.dbx / portable-update.json / LICENSE / README.md / NOTICE（可选）
 │  │     └─ data/                  # DBX 完整便携数据
 │  │        ├─ dbx.db              # DBX 运行后生成
 │  │        ├─ .dbx/secret.key     # 如有，随完整 data 一起保留

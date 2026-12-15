@@ -2,6 +2,22 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createApiValidationApi } from '../src/api/apiValidation.js'
 import { request } from '../src/utils/request.js'
+import { validationSummary } from '../src/utils/apiValidationResults.js'
+
+test('验证汇总以业务结论分类，HTTP 200 也可能失败，跳过项不计入平均耗时', () => {
+  const skipped = { outcome: 'SKIPPED', httpStatus: null, elapsedMs: 0 }
+  const summary = validationSummary([
+    { outcome: 'BUSINESS_OK', httpStatus: 200, elapsedMs: 30 },
+    { outcome: 'HTTP_OK', httpStatus: 200, elapsedMs: 20 },
+    { outcome: 'BUSINESS_ERROR', httpStatus: 200, elapsedMs: 10 },
+    { outcome: 'TIMEOUT', httpStatus: null, elapsedMs: 100 },
+    skipped
+  ])
+  assert.deepEqual(summary.counts, { all: 5, ok: 1, http: 1, fail: 2, skipped: 1 })
+  assert.equal(summary.rows[2].state, 'fail')
+  assert.equal(summary.average, 40)
+  assert.equal(validationSummary([skipped]).average, null)
+})
 
 test('验证接口仅GET刷新本机会话后重试，登录和停止请求不重放', async () => {
   const calls = [], counts = new Map()

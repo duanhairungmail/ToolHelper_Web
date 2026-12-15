@@ -26,6 +26,9 @@ class OfficialDbxArchiveAcceptanceTest {
             case "DBX_0.6.77_x64-portable.zip" -> new OfficialPackage("v0.6.77", "0.6.77-beta.20261201.1", 46_657_322L,
                     "2c379701ecac6fb20e7de25e966b94e02de8a38f6f5d906134a44fb767653ac1",
                     "bb1ed478f3a4e780fc44fb1090a392251158d653e34eb097e5069b71b099ac0a");
+            case "DBX_0.6.81_x64-portable.zip" -> new OfficialPackage("v0.6.81", "0.6.81-beta.20261214.1", 51_054_466L,
+                    "4a3657794f939b06602efe4a31d6c2ddec4c7489cd69e720fc8002ac3af8165a",
+                    "653e836fb7ac84d9d91843e71c457bdf48c72fc0af90c3b5193a956f3864fdb9");
             default -> throw new IllegalArgumentException("没有对应的官方包验收记录：" + archive.getFileName());
         };
         assertEquals(fixture.size(), Files.size(archive));

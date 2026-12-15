@@ -14,7 +14,14 @@ import static com.toolhelper.plugin.electerm.PluginModels.*;
 /** DBX 根目录平铺便携包；完整 data 由公共事务整体保留。 */
 @Component
 public class DbxInstallationStore extends ManagedInstallationStore {
-    private static final Set<String> PACKAGE_FILES = Set.of("DBX.exe", "portable.dbx", "portable-update.json", "LICENSE", "README.md");
+    private static final Set<String> REQUIRED_FILES = Set.of("DBX.exe", "portable.dbx", "portable-update.json", "LICENSE", "README.md");
+
+    // v0.6.81 实包新增 NOTICE。只允许这一项差异，旧安装仍按原清单校验。
+    private static boolean supportedFiles(List<String> files) {
+        Set<String> names = new HashSet<>(files);
+        return names.size() == files.size() && names.containsAll(REQUIRED_FILES)
+                && names.size() == REQUIRED_FILES.size() + (names.contains("NOTICE") ? 1 : 0);
+    }
     private static final Pattern BUILD_SUFFIX = Pattern.compile("-beta\\.[0-9]{8}\\.[1-9][0-9]*");
 
     public static String installedPackageVersion(InstallManifest manifest) {
@@ -37,12 +44,12 @@ public class DbxInstallationStore extends ManagedInstallationStore {
 
     @Override protected void validateLayout(Path installation, InstallManifest manifest, Set<String> inventory) throws IOException {
         if (!"app/DBX.exe".equals(manifest.executable()) || !"app/data".equals(manifest.userData())
-                || !new HashSet<>(manifest.packageFiles()).equals(PACKAGE_FILES)
+                || !supportedFiles(manifest.packageFiles())
                 || (manifest.packageVersion() != null && !matchesRelease(manifest.tag(), manifest.packageVersion()))
-                || manifest.packageHashes() == null || !manifest.packageHashes().keySet().equals(PACKAGE_FILES)) {
+                || manifest.packageHashes() == null || !manifest.packageHashes().keySet().equals(new HashSet<>(manifest.packageFiles()))) {
             throw new IOException("DBX 便携布局或文件摘要清单不正确");
         }
-        for (String file : PACKAGE_FILES) {
+        for (String file : manifest.packageFiles()) {
             if (!Files.isRegularFile(relative(installation.resolve("app"), file), LinkOption.NOFOLLOW_LINKS)
                     || !manifest.packageHashes().getOrDefault(file, "").matches("[0-9a-f]{64}")) throw new IOException("DBX 包文件缺失或摘要无效");
         }
@@ -50,7 +57,7 @@ public class DbxInstallationStore extends ManagedInstallationStore {
     }
 
     @Override public InstallManifest makeCandidate(Path candidate, Asset asset, List<String> files) throws IOException {
-        if (!new HashSet<>(files).equals(PACKAGE_FILES) || files.size() != PACKAGE_FILES.size()) {
+        if (!supportedFiles(files)) {
             throw new ApiException(422, "PLUGIN_LAYOUT_UNSUPPORTED", "DBX 包不符合已适配的根目录平铺便携布局");
         }
         Path app = candidate.resolve("app");
@@ -83,7 +90,7 @@ public class DbxInstallationStore extends ManagedInstallationStore {
     }
 
     private void verifyHashes(InstallManifest manifest) throws IOException {
-        for (String file : PACKAGE_FILES) {
+        for (String file : manifest.packageFiles()) {
             if (!SecurePaths.sha256(relative(current().resolve("app"), file)).equals(manifest.packageHashes().get(file))) {
                 throw new ApiException(409, "PLUGIN_FILES_CHANGED", "DBX 程序文件已被外部修改或自更新，请核对后再操作；用户数据已保留");
             }

@@ -55,11 +55,13 @@ class DatabasePluginServiceTest {
         prepareLatest("0.6.77-beta.20261201.1");
     }
     private void prepareLatest(String build) throws IOException {
-        String version = "0.6.77";
+        prepareLatest("0.6.77", build, files);
+    }
+    private void prepareLatest(String version, String build, List<String> archiveFiles) throws IOException {
         String name = "DBX_" + version + "_x64-portable.zip";
         archive = root.resolve("fixture.zip");
         try (var zip = new ZipOutputStream(Files.newOutputStream(archive))) {
-            for (String file : files) {
+            for (String file : archiveFiles) {
                 zip.putNextEntry(new ZipEntry(file));
                 byte[] bytes = file.equals("portable-update.json") ? mapper.writeValueAsBytes(Map.of(
                         "schema_version", 1, "arch", "x64", "version", build, "executable", "DBX.exe",
@@ -86,7 +88,7 @@ class DatabasePluginServiceTest {
     }
     private String latestSelection() throws Exception {
         var selection = service.checkUpdate();
-        assertEquals("v0.6.77", selection.get("latestVersion"));
+        assertEquals(asset.tag(), selection.get("latestVersion"));
         assertEquals(true, selection.get("compatible"));
         return (String) selection.get("releaseSelectionId");
     }
@@ -108,6 +110,20 @@ class DatabasePluginServiceTest {
         Path userData = store.current().resolve("app/data/.dbx"); Files.createDirectories(userData);
         Files.writeString(userData.resolve("secret.key"), "key-fixture"); Files.writeString(userData.getParent().resolve("dbx.db"), "db-fixture");
         return old;
+    }
+    @Test void updateToNoticeLayoutPreservesDataAndChecksNoticeIntegrity() throws Exception {
+        var old = oldFixture();
+        var withNotice = new ArrayList<>(files);
+        withNotice.add("NOTICE");
+        prepareLatest("0.6.81", "0.6.81-beta.20261214.1", withNotice);
+        var update = await(service.mutate("UPDATE", new MutationRequest(latestSelection(), old.revision(), true), "update-notice-key"));
+        assertEquals("SUCCEEDED", update.status(), update.message());
+        var current = store.requireInstalled();
+        assertEquals("v0.6.81", current.tag());
+        assertEquals("db-fixture", Files.readString(store.current().resolve("app/data/dbx.db")));
+        store.verifyOwnedFiles(current);
+        Files.writeString(store.current().resolve("app/NOTICE"), "changed");
+        assertEquals("PLUGIN_FILES_CHANGED", assertThrows(ApiException.class, () -> store.executable(current)).code());
     }
     @Test void fiveManagementActionsUseRealStoreAndPreserveCompleteUserData() throws Exception {
         var old = oldFixture();

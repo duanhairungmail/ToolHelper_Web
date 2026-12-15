@@ -1,6 +1,6 @@
 export const tools = [
-  { id: 'remote', group: '连接与接口', name: '远程外挂连接', keywords: 'SSH SFTP RDP VNC', lead: '统一管理 SSH、SFTP 与远程桌面连接，并快速返回最近使用的主机。', action: '新建主机' },
-  { id: 'database', group: '连接与接口', name: '数据库外挂连接', keywords: 'MySQL PostgreSQL', lead: '集中配置数据库连接，并通过分步诊断快速定位连接问题。', action: '导入配置' },
+  { id: 'remote', group: '连接与接口', name: '远程外挂连接', keywords: 'SSH SFTP RDP VNC electerm', lead: '选择协议，填写连接参数并通过 electerm 发起连接。' },
+  { id: 'database', group: '连接与接口', name: '数据库外挂连接', keywords: 'MySQL PostgreSQL DBX', lead: '选择数据库类型，填写连接参数并通过 DBX 发起连接。' },
   { id: 'api', group: '连接与接口', name: '极早期接口验证', keywords: 'API MQTT', lead: '登录目标后验证固定接口、读取设备与MQTT主题，支持定时检测和表格导出。', action: '查看操作区' },
   { id: 'mac', group: '连接与接口', name: '获取设备 MAC 地址', keywords: 'ARP', lead: '查询本机局域网 IPv4 / MAC 映射，支持设备台账保存与导出。', action: '查看台账' },
   { id: 'nodered', group: 'MQTT 测试工具', name: 'Node-RED 可视化编排', keywords: 'MQTT Modbus HTTP', lead: '拖拽节点编排流程，部署后通过 Debug 查看运行结果。', action: '刷新状态' },

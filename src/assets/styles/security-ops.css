@@ -1,0 +1,112 @@
+/* 两个工具共用工作区布局。宽度以侧边导航以外的可用空间为准。 */
+.ops {
+  --accent:#275bea; --line:#dfe6f0; --muted:#65758e; --pad:22px;
+  container:security / inline-size;
+  color:#182842;
+  font:14px/1.55 "Segoe UI","Microsoft YaHei UI","Microsoft YaHei",sans-serif;
+  font-variant-numeric:tabular-nums;
+  max-width:1512px;
+  margin:auto;
+}
+.ops h1,.ops h2,.ops h3,.ops p { margin:0 }
+.ops h1 { font-size:24px; letter-spacing:-.6px }
+.ops h2 { font-size:18px; overflow-wrap:anywhere }
+.ops h3 { font-size:15px }
+.ops code,.ops time { font:13px/1.5 Consolas,monospace; overflow-wrap:anywhere }
+.ops small,.ops time { font-size:12px; color:var(--muted) }
+.ops button,.ops select { cursor:pointer }
+.ops button:disabled { cursor:not-allowed }
+.ops .button { font-size:13px; min-height:37px; border-radius:8px }
+.ops .button.primary:hover:not(:disabled) { background:#174ad4; border-color:#174ad4 }
+.ops .icon-button { color:var(--muted) }
+.ops .feedback { margin-bottom:14px }
+.ops-heading,.ops-actions,.ops-connection,.ops-rail header,.ops-head,.ops-tabs,.ops-status {
+  display:flex; align-items:center; gap:10px;
+}
+.ops-heading { margin-bottom:19px; gap:14px; flex-wrap:wrap }
+.ops-actions { margin-left:auto; flex-wrap:wrap; gap:8px }
+.ops-connection { font-size:13px; color:#536881; min-width:0 }
+.ops-connection i,.ops-status::before { content:''; width:7px; height:7px; border-radius:50%; flex:none; background:#98a7bd }
+.ops-connection.online i { background:#16aa7b; box-shadow:0 0 0 3px #16aa7b18 }
+.ops-connection code { padding-left:10px; border-left:1px solid #ccd6e4 }
+.ops-grid { display:grid; grid-template-columns:clamp(248px,24%,326px) minmax(0,1fr); gap:16px; align-items:start }
+.ops-stack { display:grid; gap:16px; min-width:0; grid-template-columns:minmax(0,1fr) }
+.ops-sheet { background:white; border:1px solid var(--line); border-radius:14px; min-width:0; box-shadow:0 2px 5px #23396b04 }
+.ops-rail header { min-height:61px; padding:0 17px; justify-content:space-between; border-bottom:1px solid var(--line) }
+.ops-rail select { width:auto; max-width:100%; margin:0; min-height:32px; padding:4px 8px; font-size:12px; color:#52657f }
+.ops-menu { padding:9px; max-height:65vh; overflow:auto; scrollbar-width:thin }
+.ops-choice { display:flex; align-items:center; width:100%; min-width:0; gap:11px; min-height:60px; text-align:left;
+  font-size:14px; background:white; color:inherit; border:1px solid transparent; padding:10px; border-radius:10px }
+.ops-choice+.ops-choice { margin-top:3px }
+.ops-choice:hover:not(:disabled) { color:var(--accent); background:#f4f8ff }
+.ops-choice[aria-pressed=true] { color:#2157d8; background:#edf4ff; border-color:#cddfff }
+.ops-tile { display:grid; place-items:center; flex:none; width:34px; height:34px; border-radius:9px; color:#557096; background:#f0f4fa }
+[aria-pressed=true] .ops-tile { color:white; background:var(--accent); box-shadow:0 3px 6px #275bea24 }
+.ops-status { gap:6px; font-size:12px; white-space:nowrap; margin-left:auto; color:var(--muted) }
+.ops-status::before { width:6px; height:6px; background:currentColor }
+.ops-head { padding:20px var(--pad); justify-content:space-between }
+.ops-head small { display:block; margin-top:4px; font-size:13px }
+.ops-head .button { flex:none }
+.ops-tabs { border-bottom:1px solid var(--line); gap:21px; padding:0 var(--pad); flex-wrap:wrap; row-gap:0 }
+.ops-tabs button { display:inline-flex; gap:7px; align-items:center; position:relative; min-height:53px; padding:0;
+  background:transparent; border:none; font-size:14px; color:#576780; white-space:nowrap }
+.ops-tabs button:hover,.ops-tabs button[aria-pressed=true] { color:var(--accent) }
+.ops-tabs button[aria-pressed=true] { font-weight:600 }
+.ops-tabs button[aria-pressed=true]::after { content:''; position:absolute; bottom:-1px; height:3px; background:var(--accent); width:100%; border-radius:3px }
+.ops-empty { padding:25px var(--pad); text-align:center; color:var(--muted); font-size:13px }
+.ops .ops-mobile { display:none }
+@container security (max-width:990px) {
+  .ops-grid { grid-template-columns:228px minmax(0,1fr); gap:12px }
+  .ops-grid,.ops-stack { --pad:16px }
+  .ops-choice { font-size:13px; gap:7px; padding:9px 6px }
+  .ops-tile { width:29px; height:29px }
+  .ops-rail header { padding:0 13px }
+  .ops-tabs { gap:14px; row-gap:0 }
+  .ops-tabs button { font-size:13px }
+  .ops h1 { font-size:21px }
+  .ops-heading { gap:10px }
+}
+@container security (min-width:636px) and (max-width:760px) {
+  .ops-grid { grid-template-columns:207px minmax(0,1fr); gap:10px }
+  .ops-stack,.ops-grid { --pad:12px }
+  .ops-choice { padding-inline:4px; gap:5px; font-size:12px }
+  .ops-tile { width:25px; height:25px }
+  .ops-status { font-size:11px }
+  .ops-heading { gap:8px }
+  .ops-head { flex-wrap:wrap }
+  .ops-head>div { flex:1; min-width:140px }
+  .ops .button { padding-inline:9px }
+}
+@container security (max-width:635px) {
+  .ops-grid { grid-template-columns:minmax(0,1fr) }
+  .ops .ops-mobile { display:flex; align-items:center; padding:10px 14px; gap:10px; flex-wrap:wrap }
+  .ops-mobile select { min-width:0; width:100%; flex:1; font-size:13px; min-height:36px }
+  .ops-menu,.ops .ops-desktop { display:none }
+  .ops-rail header { min-height:42px; border:none; padding-top:8px }
+  .ops-heading { margin-bottom:14px }
+  .ops-connection { order:3; width:100% }
+  .ops-actions { gap:6px }
+  .ops .button { min-height:34px; padding-inline:9px; gap:5px; font-size:12px }
+}
+@container security (max-width:530px) {
+  .ops-grid,.ops-stack { --pad:12px }
+  .ops h1 { font-size:18px }
+  .ops h2 { font-size:16px }
+  .ops-head { padding-block:14px }
+  .ops-head small { font-size:12px }
+  .ops-tabs { column-gap:12px }
+  .ops-tabs button { min-height:44px; font-size:12px }
+  .ops-heading { gap:8px }
+  .ops-actions .button svg,.ops-tabs button svg { display:none }
+}
+.danger { --tone:#c03746; --tint:#fff0f1 }
+.success { --tone:#047b5f; --tint:#e5f8f1 }
+.warning { --tone:#9c5b04; --tint:#fff5e1 }
+.status-badge,.ops-status { color:var(--tone,var(--muted)) }
+.status-badge { display:inline-flex; align-items:center; gap:6px; border-radius:6px; font-size:12px; background:var(--tint); padding:3px 8px; white-space:nowrap }
+.status-badge i { width:6px; height:6px; border-radius:50%; background:currentColor }
+.feedback.danger { background:var(--tint); color:var(--tone) }
+@container security (max-width:530px) {
+  .status-badge { padding:3px 5px }
+  .status-badge i { display:none }
+}

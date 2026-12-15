@@ -1,6 +1,10 @@
 <script setup>
 defineProps({ name: { type: String, required: true }, size: { type: [Number, String], default: 20 } })
 const paths = {
+  save: ['M4 3h12l5 5v13H3V3h1ZM8 3v6h8V3M7 21v-8h10v8'],
+  plus: ['M5 12h14M12 5v14'],
+  edit: ['M4 16 17 3l4 4L8 20l-5 1zM14 6l4 4'],
+  check: ['m5 12 5 5 9-10'],
   panelClose: ['M3 4h18v16H3zM9 4v16m7-12-4 4 4 4'],
   panelOpen: ['M3 4h18v16H3zM9 4v16m4-12 4 4-4 4'],
   network: ['M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4'],

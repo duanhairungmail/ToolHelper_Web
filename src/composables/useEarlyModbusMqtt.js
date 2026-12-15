@@ -271,7 +271,6 @@ export function useEarlyModbusMqtt(draft = sharedDraft) {
       addLog('设备', `${targetGateway?.name || '目标网关'}已达到 247 台设备上限，无法绑定 ${device.name}。`)
       return
     }
-    const oldGatewayKey = device.gatewayKey
     const occupied = new Set(devices.value.filter((item) => item.gatewayKey === targetGatewayKey && item.id !== device.id).map((item) => Number(item.address)))
     const oldAddress = device.address
     // 同一网关下地址唯一；迁移时仅在冲突时分配空闲地址，寄存器数据保持原样。
@@ -279,7 +278,8 @@ export function useEarlyModbusMqtt(draft = sharedDraft) {
     device.gatewayKey = targetGatewayKey
     selectGateway(targetGateway)
     selectedDeviceId.value = device.id
-    addLog('设备', `已将 ${device.name} 从 ${sourceGateway?.name || oldGatewayKey} 绑定到 ${targetGateway.name}；上行主题 ${deviceUpTopic.value}${oldAddress !== device.address ? `；地址冲突，已由 ${oldAddress} 调整为 ${device.address}` : ''}。`)
+    const source = sourceGateway ? `从 ${sourceGateway.name} ` : ''
+    addLog('设备', `已将 ${device.name} ${source}绑定到 ${targetGateway.name}；上行主题 ${deviceUpTopic.value}${oldAddress !== device.address ? `；地址冲突，已由 ${oldAddress} 调整为 ${device.address}` : ''}。`)
   }
 
   function uniqueGatewayId(base, copy = false) {
@@ -410,5 +410,5 @@ export function useEarlyModbusMqtt(draft = sharedDraft) {
     gatewayId, brokerUrl, qos, interval, running, previewCount, lastPreview, logs, downTopic, upTopic,
     updateVersion, updateFault, isFaultSelected, numberRange, asciiChar, isAsciiAddress, fieldOptions,
     addDevice, removeDevice, updateAddress, gatewayDeviceCount, bindDevice, addGateway, removeGateway,
-    selectGateway, setTemplate, togglePreview, previewOnce, stopPreview, runtimeSessions }
+    selectGateway, setTemplate, addLog, togglePreview, previewOnce, stopPreview, runtimeSessions }
 }

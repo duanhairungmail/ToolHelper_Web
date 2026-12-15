@@ -9,3 +9,4 @@ backend-java/target/
 packaging/launcher/bin/
 packaging/launcher/obj/
 release/
+demos/

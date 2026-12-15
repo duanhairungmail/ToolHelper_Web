@@ -3,13 +3,43 @@ import { computed, nextTick, ref, watch, watchEffect } from 'vue'
 import Icon from './KylinIcon.vue'
 import KylinActivationDialog from './KylinActivationDialog.vue'
 import { useAppStore } from '../stores/app.js'
-import { useKylinOps, kylinLabel as label } from '../composables/useKylinOps.js'
+import { createKylinParams, useKylinOps, kylinLabel as label } from '../composables/useKylinOps.js'
 const { caps, connection, key, feature, action, host, port, username, password, sudoPassword, vncPassword, params,
-  scan, plan, task, backups, error, notice, confirmed, running, busy, pending, currentFeature, refresh, probe, trust,
+  scan, checks, plan, task, backups, error, notice, running, busy, pending, currentFeature, refresh, probe, trust,
   connect, disconnect, inspect, beginAction, approve, closePlan, cancel, sudoRemembered, clearSudo,
   activationTask, activationDialog, activationQrUrl, activationForm, activationRecord, activationRunning, activationUncertain, activationDraft, codeSubmitted,
   openActivation, openActivationExport, closeActivation, startActivation, submitActivationCode, cancelActivation, exportActivation } = useKylinOps()
 const store = useAppStore()
+feature.value = 'logs'
+const tab = ref('backups')
+const filter = ref('all')
+const locked = computed(() => busy.value || !!plan.value || !!activationDialog.value)
+const policyFields = {
+  logs: [
+    { key: 'journalDays', name: 'Journal 保留天数', min: 7, max: 3650 },
+    { key: 'fileDays', name: '文件保留天数', min: 30, max: 3650 },
+    { key: 'schedule', name: '清理计划' }
+  ],
+  reboot: [
+    { key: 'desktopUser', name: '桌面登录用户', maxlength: 32 },
+    { key: 'schedule', name: '执行计划（目标时区）' }
+  ],
+  vnc: [
+    { key: 'listenAddress', name: '监听 IPv4' },
+    { key: 'port', name: 'VNC 端口', min: 1024, max: 65535 }
+  ],
+  opengauss: [
+    { key: 'listenAddress', name: '监听 IPv4' },
+    { key: 'allowedCidr', name: '授权来源 CIDR', placeholder: '192.168.31.0/24' }
+  ]
+}
+const fields = computed(() => policyFields[feature.value] || [])
+const defaults = computed(() => createKylinParams(feature.value))
+const dirty = computed(() => fields.value.some(({ key }) => params.value[key] !== defaults.value[key]))
+function resetFields() {
+  for (const { key } of fields.value) params.value[key] = defaults.value[key]
+}
+
 const confirmationDialog = ref(null), connectionDialog = ref(null), connectionOpen = ref(false), showKey = ref(false)
 const featurePresentation = {
   activation: { icon: 'key', name: '系统激活', sub: '授权状态与密钥激活' },
@@ -22,7 +52,7 @@ const featurePresentation = {
 }
 const presentation = computed(() => featurePresentation[feature.value] || { icon: 'sliders', name: currentFeature.value?.name, sub: '' })
 const selectedBackups = computed(() => backups.value.filter(item => item.feature === feature.value))
-const activationFinding = computed(() => scan.value?.feature === 'activation' ? scan.value.findings?.find(item => item.id === 'activation') : null)
+const activationFinding = computed(() => checks.value.activation?.findings?.find(item => item.id === 'activation'))
 const activationStatus = computed(() => activationFinding.value?.status)
 const activationSummary = computed(() => ({ ACTIVATED: '系统已激活', NOT_ACTIVATED: '系统尚未激活', UNKNOWN: '激活状态无法判断' })[activationStatus.value] || '等待激活检测')
 const currentTask = computed(() => activationRunning.value || (feature.value === 'activation' && activationTask.value) ? activationTask.value : task.value || activationTask.value)
@@ -53,13 +83,25 @@ const hasBackup = computed(() => selectedBackups.value.length > 0)
 watch(connectionOpen, async value => { await nextTick(); if (value && !connectionDialog.value?.open) connectionDialog.value?.showModal() })
 watch(() => connection.value?.connectionId, (value, previous) => {
   showKey.value = false
-  if (value !== previous) activity.value = []
+  if (value !== previous) {
+    activity.value = []
+    filter.value = 'all'
+    tab.value = 'backups'
+  }
   if (value) record('SSH 连接已建立', '主机身份已核对，可按需检查与操作', 'link')
 })
-watch(scan, value => {
-  if (value) record(`${featurePresentation[value.feature]?.name || '策略'} · 检查完成`, `${value.findings?.length || 0} 项检查结果已更新`, 'scan')
+watch(() => Object.values(checks.value), (results, previous) => {
+  const value = results.find(item => !previous.includes(item))
+  if (!value || !connection.value || value.feature !== feature.value) return
+  filter.value = 'all'
+  tab.value = 'results'
+  record(`${featurePresentation[value.feature]?.name || '策略'} · 检查完成`, `${value.findings?.length || 0} 项检查结果已更新`, 'scan')
 })
 watch(() => [task.value?.taskId, task.value?.status], ([id, status], previous) => {
+  if (id && id !== previous?.[0]) {
+    filter.value = 'all'
+    tab.value = 'activity'
+  }
   if (id && (!previous || previous[0] !== id || previous[1] !== status)) record(`${featurePresentation[task.value.feature]?.name || '策略'} · ${actionText(task.value.action, task.value.feature)}`, label(status), 'history')
 })
 watch(() => [activationTask.value?.taskId, activationTask.value?.status], ([id, status], previous) => {
@@ -77,61 +119,158 @@ watchEffect(() => {
   else if (connection.value?.connected) store.setStatus(`KylinOS：SSH已连接 ${connection.value.host}`, 'success')
   else store.setStatus('KylinOS：SSH未连接')
 })
+
+// 已观察到文件或服务不等于配置合规，只有明确的问题才标记为需复核。
+const stateLabels = { all: '全部状态', checked: '已检查', review: '需复核', idle: '未检查' }
+function checkState(id) {
+  const result = checks.value[id]
+  if (!result) return 'idle'
+  const review = ['FAILED', 'PACKAGE_UNHEALTHY', 'PATCH_NOT_VERIFIED', 'NOT_ACTIVATED', 'PATCH_REQUIRED',
+    'NOT_COMPLIANT', 'UNKNOWN', 'PARTIAL', 'UNKNOWN_REMOTE_STATE']
+  return result.findings.some(item => review.includes(item.status)) ? 'review' : 'checked'
+}
+const visibleFeatures = computed(() => (caps.value?.features || []).filter(item =>
+  filter.value === 'all' || checkState(item.id) === filter.value
+))
+watch(filter, () => {
+  if (visibleFeatures.value.length && !visibleFeatures.value.some(item => item.id === feature.value)) {
+    feature.value = visibleFeatures.value[0].id
+  }
+})
+watch(feature, () => {
+  tab.value = scan.value ? 'results' : 'backups'
+  showKey.value = false
+})
+watch(activationRunning, active => {
+  if (active) {
+    filter.value = 'all'
+    feature.value = 'activation'
+  }
+})
 </script>
 
 <template>
-  <div class="kylin-workbench">
-    <section class="host-card" aria-label="目标主机">
-      <div class="host-main"><div class="host-icon"><Icon name="server" :size="25" /></div><div>
-        <div class="host-title"><h2>{{ connection?.host || '连接目标主机' }}</h2><span class="badge" :class="connection?.connected ? 'green' : 'neutral'"><span class="dot"></span>{{ connection?.connected ? 'SSH 已连接' : '未连接' }}</span></div>
-        <div class="host-meta" v-if="connection"><span>{{ targetText }}</span><span>·</span><span>{{ connection.system.os }} {{ connection.system.version }}</span><span>·</span><span>{{ connection.system.arch }}</span><span>·</span><span>目标时区 {{ connection.system.timezone }}</span></div>
-        <p v-else class="host-meta">先探测并核对主机指纹，再通过 SSH 连接。</p>
-      </div></div>
-      <div class="host-actions"><button class="button compact" :disabled="busy || !!plan || !!activationDialog" @click="connectionOpen = true"><Icon name="sliders" :size="15" />{{ connection ? '连接管理' : '连接主机' }}</button><button class="icon-button" aria-label="刷新真实状态" @click="refresh"><Icon name="refresh" :size="18" /></button></div>
-      <div class="host-footer"><button class="text-action" :disabled="busy || !!plan || !!activationDialog" @click="connectionOpen = true"><Icon name="fingerprint" :size="15" />{{ connection || key?.trusted ? '主机指纹已信任' : '主机指纹待核对' }}<Icon name="chevron" :size="12" /></button><span class="host-footer-divider"></span><span><Icon name="lock" :size="14" />{{ !connection ? '连接后设置操作权限' : connection.system.uid === '0' ? 'root 用户，无需 sudo 密码' : sudoRemembered ? 'sudo 已授权，本次连接内复用' : 'sudo 待验证，免密可留空' }}</span><span class="host-footer-note">凭据仅保留在当前会话</span></div>
-    </section>
-
+  <div class="ops kylin-workbench">
+    <header class="ops-heading">
+      <h1>KylinOS 运维策略</h1>
+      <span class="ops-connection" :class="{ online: connection?.connected }">
+        <i></i>{{ connection?.connected ? 'SSH 已连接' : '未连接' }}
+        <code v-if="connection">{{ targetText }}</code>
+      </span>
+      <div class="ops-actions">
+        <button class="icon-button" aria-label="刷新状态" title="刷新状态" :disabled="pending" @click="refresh"><Icon name="refresh" :size="17" /></button>
+        <button class="button" :class="{ primary: !connection }" :disabled="locked" @click="connectionOpen = true"><Icon name="link" :size="16" />连接管理</button>
+      </div>
+    </header>
     <div v-if="error" class="feedback error" role="alert"><Icon name="warning" :size="18" /><div>{{ error.message }}<small>{{ error.code }}<template v-if="error.requestId"> · {{ error.requestId }}</template></small></div><button class="button compact" @click="refresh">刷新状态</button></div>
     <p v-if="notice" class="feedback notice" role="status"><Icon name="info" :size="17" />{{ notice }}</p>
-
-    <div class="workbench-grid">
-      <aside class="feature-nav" aria-label="运维功能">
-        <div class="nav-heading"><span>运维功能</span><span>{{ String(caps?.features?.length || 0).padStart(2, '0') }}</span></div>
-        <button v-for="item in caps?.features || []" :key="item.id" class="feature-link" :class="{ active: feature === item.id }" :disabled="busy || !!plan || !!activationDialog" :aria-pressed="feature === item.id" @click="feature = item.id">
-          <span class="feature-icon"><Icon :name="featurePresentation[item.id]?.icon || 'sliders'" :size="20" /></span><span class="feature-copy"><strong>{{ featurePresentation[item.id]?.name || item.name }}</strong><small>{{ featurePresentation[item.id]?.sub || item.name }}</small></span><Icon name="chevron" :size="14" />
-        </button>
-        <p v-if="!caps" class="nav-loading">{{ error ? '功能读取失败，请刷新状态' : '正在读取功能…' }}</p>
-        <div class="nav-note"><Icon name="shield" :size="19" /><strong>变更前先检查</strong><p>扫描查看当前状态，部署前确认影响，完成后再次验证。</p><span>保留首次部署前的配置</span></div>
+    <div class="ops-grid">
+      <aside class="ops-sheet ops-rail" aria-label="运维策略">
+        <header>
+          <h3>运维策略</h3>
+          <select v-model="filter" aria-label="筛选策略" :disabled="locked || !caps">
+            <option v-for="(name, id) in stateLabels" :key="id" :value="id">{{ name }}</option>
+          </select>
+        </header>
+        <template v-if="visibleFeatures.length">
+          <div class="ops-menu">
+            <button v-for="item in visibleFeatures" :key="item.id" class="ops-choice" :disabled="locked" :aria-pressed="feature === item.id" @click="feature = item.id">
+              <span class="ops-tile"><Icon :name="featurePresentation[item.id]?.icon || 'sliders'" :size="18" /></span>
+              <b>{{ featurePresentation[item.id]?.name || item.name }}</b>
+              <span class="ops-status" :class="checkState(item.id)">{{ stateLabels[checkState(item.id)] }}</span>
+            </button>
+          </div>
+          <div class="ops-mobile">
+            <select v-model="feature" aria-label="切换运维策略" :disabled="locked">
+              <option v-for="item in visibleFeatures" :key="item.id" :value="item.id">
+                {{ featurePresentation[item.id]?.name || item.name }} · {{ stateLabels[checkState(item.id)] }}
+              </option>
+            </select>
+          </div>
+        </template>
+        <p v-else class="ops-empty">{{ caps ? '暂无匹配项' : error ? '功能读取失败' : '正在读取功能…' }}</p>
       </aside>
 
-      <div class="workspace-content">
-        <section class="operation-card">
-          <header class="operation-heading"><div><div class="section-eyebrow">{{ String((caps?.features || []).findIndex(item => item.id === feature) + 1).padStart(2, '0') }} / 运维策略</div><h2>{{ presentation.name }}<span v-if="scan?.feature === feature" class="badge" :class="feature === 'activation' ? tone(activationStatus) : 'neutral'">{{ feature === 'activation' ? label(activationStatus || 'UNKNOWN') : '已检查' }}</span></h2><p>{{ currentFeature?.description || '连接主机后，按需检查系统与策略状态。' }}</p></div><span class="operation-symbol"><Icon :name="presentation.icon" :size="32" /></span></header>
-
-          <div v-if="feature === 'activation'" class="activation-overview" :class="{ 'is-activated': activationStatus === 'ACTIVATED', 'is-unchecked': !activationStatus || activationStatus === 'UNKNOWN' }"><div class="status-symbol"><Icon :name="activationStatus === 'ACTIVATED' ? 'circleCheck' : 'key'" :size="27" /></div><div><span class="micro-label">当前授权状态</span><h3>{{ activationSummary }}</h3><p>{{ activationFinding?.detail || '点击“激活检测”读取当前目标的授权状态与服务序列号。' }}</p></div><span class="overview-mark">{{ activationStatus === 'ACTIVATED' ? 'ACTIVATED' : activationStatus === 'NOT_ACTIVATED' ? 'NOT ACTIVATED' : 'AWAITING CHECK' }}</span></div>
-
-          <div v-else-if="feature === 'reboot'" class="parameter-area"><h3>重启计划</h3><div class="form-grid"><label>桌面登录用户（默认带自动登录）<input v-model="params.desktopUser" :disabled="busy" maxlength="32" /></label><label>执行计划（目标时区）<input v-model="params.schedule" :disabled="busy" /><small>cron 五段数字或 *，按目标主机时区执行</small></label></div><div class="inline-note"><Icon name="info" :size="16" />部署不立即重启。计划触发时临时开启 LightDM 自动登录；启动后最多等待指定用户 X11 会话 60 秒再移除配置，清理失败需现场核对。</div></div>
-          <div v-else-if="feature === 'logs'" class="parameter-area"><h3>日志保留规则</h3><div class="form-grid three"><label>journal 保留天数<div class="input-unit"><input v-model.number="params.journalDays" type="number" min="7" max="3650" :disabled="busy" /><span>天</span></div></label><label>文件保留天数<div class="input-unit"><input v-model.number="params.fileDays" type="number" min="30" max="3650" :disabled="busy" /><span>天</span></div></label><label>清理计划<input v-model="params.schedule" :disabled="busy" /></label></div><div class="inline-note"><Icon name="info" :size="16" />按保留规则清理归档与临时文件；立即清理前预览范围，已删除的内容不可恢复。</div></div>
-          <div v-else-if="['vnc', 'opengauss'].includes(feature)" class="parameter-area"><h3>{{ feature === 'vnc' ? '远程桌面配置' : '数据库访问范围' }}</h3><div class="form-grid"><label>{{ feature === 'vnc' ? '监听 IPv4（默认回环，LAN 需明确填写）' : 'openGauss 监听 IPv4' }}<input v-model="params.listenAddress" :disabled="busy" /></label><label v-if="feature === 'vnc'">VNC 端口<input v-model.number="params.port" type="number" min="1024" max="65535" :disabled="busy" /></label><label v-else>授权来源 CIDR<input v-model="params.allowedCidr" :disabled="busy" placeholder="192.168.31.0/24" /></label></div><div class="inline-note"><Icon name="info" :size="16" />{{ feature === 'vnc' ? 'VNC 口令在部署确认时填写，不显示在命令行中。' : '配置替换前保留备份，重新加载与重启分开执行。' }}</div></div>
+      <div class="ops-stack">
+        <section v-if="caps && !visibleFeatures.length" class="ops-sheet ops-empty">没有符合条件的策略，请切换筛选条件。</section>
+        <section v-else class="ops-sheet editor">
+          <header class="ops-head">
+            <div>
+              <h2>{{ presentation.name }}</h2>
+              <small>{{ currentFeature?.description || presentation.sub }}</small>
+            </div>
+            <button class="button" :disabled="locked || !connection || !currentFeature" @click="inspect">
+              <Icon :name="pending ? 'refresh' : 'scan'" :size="17" :class="{ spinning: pending }" />
+              {{ pending ? '处理中…' : feature === 'activation' ? '激活检测' : '检查策略' }}
+            </button>
+          </header>
+          <div class="check-note" :class="checkState(feature)" role="status">
+            <Icon name="info" :size="17" />
+            <span v-if="!connection">请在连接管理中核对主机指纹并连接 SSH。</span>
+            <span v-else-if="feature === 'activation'">{{ activationSummary }} · {{ activationFinding?.detail || '检查后可读取服务序列号' }}</span>
+            <span v-else-if="scan">{{ stateLabels[checkState(feature)] }} · {{ scan.findings.length }} 条检查结果</span>
+            <span v-else>尚未检查此策略，点击“检查策略”读取主机状态。</span>
+            <small v-if="scan">检查于 {{ timeText(scan.checkedAt) }}</small>
+          </div>
+          <div v-if="fields.length" class="parameter-area">
+            <div class="param-row captions"><span>参数名称</span><span>默认值</span><span>拟修改值</span></div>
+            <label v-for="field in fields" :key="field.key" class="param-row">
+              <span>{{ field.name }}</span>
+              <code>{{ defaults[field.key] || '—' }}</code>
+              <input v-model="params[field.key]" :type="field.min ? 'number' : 'text'" :aria-label="field.name"
+                :min="field.min" :max="field.max" :placeholder="field.placeholder" :maxlength="field.maxlength"
+                :disabled="locked" :class="{ changed: params[field.key] !== defaults[field.key] }" />
+            </label>
+            <div class="inline-note"><Icon name="info" :size="16" />
+              <span v-if="feature === 'reboot'">按目标时区执行，计划使用五段数字或 *。部署不立即重启。计划触发时临时启用 LightDM 自动登录，启动后最多等待指定用户 X11 会话 60 秒再移除配置，清理失败需现场核对。</span>
+              <span v-else-if="feature === 'logs'">按保留规则清理归档与临时文件。立即清理前请预览范围，已删除的内容不可恢复。</span>
+              <span v-else-if="feature === 'vnc'">默认使用回环地址，局域网监听需明确填写。VNC 口令在部署确认时填写。</span>
+              <span v-else>配置替换前保留备份，重新加载与重启分开执行。</span>
+            </div>
+          </div>
           <div v-else-if="feature === 'patch'" class="parameter-area"><div class="patch-package"><div class="file-icon"><Icon name="file" :size="24" /></div><div><strong>{{ caps?.patch?.file || '补丁资源尚未获取' }}</strong><p>目标版本 {{ caps?.patch?.version || '—' }} · {{ caps?.patch?.architecture || '—' }}</p></div><span class="badge neutral">本地补丁</span></div><div class="inline-note"><Icon name="info" :size="16" />修复会上传并安装提供的补丁，安装脚本会启用并重启离线升级服务；验证包版本、配置和服务状态。结果仅基于此补丁版本，不代表其他漏洞均已修复。</div></div>
           <div v-else-if="feature === 'optimization'" class="optimization-list"><div class="list-heading"><h3>选择优化项</h3><span>已选 {{ params.optimizationIds.length }} 项</span></div><label v-for="item in caps?.optimizations || []" :key="item.id" class="optimization-row"><input v-model="params.optimizationIds" type="checkbox" :value="item.id" :disabled="busy || item.readOnly" :aria-label="`选择 ${item.name}`" /><span><strong>{{ item.name }}</strong><small>{{ item.impact }}</small></span><span class="badge neutral"><Icon v-if="item.readOnly" name="lock" :size="11" />{{ item.readOnly ? '只读检查' : '可预览应用' }}</span></label></div>
 
           <div v-if="connection && connection.system.uid !== '0'" class="sudo-inline"><Icon name="lock" :size="18" /><template v-if="sudoRemembered"><span role="status">sudo 密码已临时记住，本次连接内自动复用。</span><button class="text-action" :disabled="busy || !!plan" @click="clearSudo">清除凭据</button></template><template v-else><label>sudo 密码（{{ connection.username }}）<input v-model="sudoPassword" type="password" maxlength="2048" autocomplete="new-password" :disabled="busy || !!plan" placeholder="通常为当前 SSH 用户的密码" /></label><small>免密 sudo 可留空；验证成功后临时复用</small></template></div>
-          <div class="action-bar"><div class="primary-actions"><button class="button primary" :disabled="busy || !connection" @click="inspect"><Icon :name="pending ? 'refresh' : 'scan'" :size="17" :class="{ spinning: pending }" />{{ pending ? '处理中…' : feature === 'activation' ? '激活检测' : '扫描' }}</button><button v-if="feature === 'activation'" class="button" :disabled="busy || !connection || activationStatus === 'ACTIVATED'" @click="openActivation"><Icon name="key" :size="16" />密钥激活</button><button v-for="item in directActions" :key="item" class="button" :class="{ 'danger-text': ['UNINSTALL', 'STOP', 'CLEAN_NOW'].includes(item) }" :disabled="busy || !connection || (item === 'UNINSTALL' && !hasBackup) || (item === 'APPLY' && !params.optimizationIds.length)" :title="item === 'UNINSTALL' ? '恢复到本工具首次变更前，保留原有配置' : undefined" @click="beginAction(item)">{{ actionText(item) }}</button></div><button v-if="feature !== 'activation'" class="button ghost" :disabled="busy || !connection" @click="inspect"><Icon name="circleCheck" :size="17" />验证</button><button v-else class="button ghost export-action" :disabled="busy || !connection || !scan" @click="openActivationExport"><Icon name="download" :size="17" />导出激活信息</button></div>
+          <div class="action-bar">
+            <div class="primary-actions">
+              <button v-if="feature === 'activation'" class="button primary" :disabled="locked || !connection || activationStatus === 'ACTIVATED'" @click="openActivation"><Icon name="key" :size="16" />密钥激活</button>
+              <button v-for="item in directActions" :key="item" class="button"
+                :class="{ primary: ['DEPLOY','REPAIR','APPLY'].includes(item), 'danger-text': ['UNINSTALL','STOP','CLEAN_NOW'].includes(item) }"
+                :disabled="locked || !connection || (item === 'UNINSTALL' && !hasBackup) || (item === 'APPLY' && !params.optimizationIds.length)"
+                :title="item === 'UNINSTALL' ? '恢复到本工具首次变更前，保留原有配置' : undefined" @click="beginAction(item)">
+                {{ item === 'DEPLOY' ? '预览部署' : actionText(item) }}
+              </button>
+            </div>
+            <button v-if="dirty" class="button ghost" :disabled="locked" @click="resetFields"><Icon name="refresh" :size="14" />还原输入</button>
+            <button v-if="feature === 'activation'" class="button ghost" :disabled="busy || !connection || !scan" @click="openActivationExport"><Icon name="download" :size="17" />导出激活信息</button>
+          </div>
           <div class="action-hint"><Icon name="info" :size="13" /><span>{{ feature === 'activation' ? '微信扫码获取激活码后，在本工具中提交；已激活系统不可再次激活。' : '部署或修复前预览影响；卸载恢复到本工具首次变更前，保留原有配置。' }}</span></div>
         </section>
 
         <section v-if="running || task || activationTask" class="task-card" aria-label="执行任务"><div class="task-heading"><span :class="{ spinning: running }"><Icon :name="running ? 'refresh' : 'history'" :size="18" /></span><h3>{{ activationUncertain ? '激活请求结果待确认' : `${label(currentTask?.status)} · ${label(currentTask?.step)}` }}</h3><span v-if="currentTask" class="badge" :class="tone(currentTask.status)">{{ label(currentTask.status) }}</span></div><p>{{ activationUncertain ? '请刷新状态查询原任务，不要重复启动。' : currentTask?.message }}</p><div v-if="running" class="task-track" aria-hidden="true"><i></i></div><div class="task-actions"><button v-if="activationRunning && !activationDialog" class="button compact" @click="activationDialog = 'activate'">查看激活任务</button><button v-if="activationUncertain" class="button compact" @click="refresh">刷新状态</button><button v-if="running && currentTask && !activationUncertain" class="button compact danger-text" :disabled="pending || currentTask.status === 'CANCELLING'" @click="cancel">停止后续步骤</button><details v-if="currentTask"><summary>任务详情</summary><p class="wrap">任务 {{ currentTask.taskId }}<template v-if="currentTask.backupId"> · {{ currentTask.feature === 'patch' ? '安装记录' : '备份' }} {{ currentTask.backupId }}</template><template v-if="currentTask.code"> · {{ currentTask.code }}</template></p><p>停止不保证撤销已发出的写操作。断线、超时或部分生效需重新扫描核对；软件包升级不提供一键回滚。</p></details></div></section>
-
-        <section class="results-card"><header class="results-header"><div><h3>检查结果<span class="count">{{ scan?.findings?.length || 0 }}</span></h3><span>最近检查 {{ timeText(scan?.checkedAt) }}</span></div><button class="icon-button" aria-label="刷新检查结果" :disabled="busy || !connection" @click="inspect"><Icon name="refresh" :size="17" /></button></header>
+        <section v-if="visibleFeatures.length" class="ops-sheet records">
+          <div class="ops-tabs">
+            <button :aria-pressed="tab === 'backups'" @click="tab = 'backups'"><Icon name="history" :size="16" />变更与备份</button>
+            <button :aria-pressed="tab === 'results'" @click="tab = 'results'"><Icon name="scan" :size="16" />检查结果</button>
+            <button :aria-pressed="tab === 'activity'" @click="tab = 'activity'"><Icon name="clock" :size="16" />操作记录</button>
+          </div>
+          <template v-if="tab === 'backups'">
+            <div v-if="hasBackup" class="backup-list">
+              <p>卸载会恢复首次变更前的配置，也可选择指定的历史备份。</p>
+              <div class="backup-actions"><select v-model="params.backupId" aria-label="本功能历史备份" :disabled="busy"><option value="">请选择备份</option><option v-for="item in selectedBackups" :key="item.backupId" :value="item.backupId">{{ new Date(item.createdAt).toLocaleString() }} · {{ item.backupId }}</option></select><button class="button compact" :disabled="busy || !connection || !selectedBackups.some(item => item.backupId === params.backupId)" @click="beginAction('RESTORE')">恢复该备份</button></div>
+            </div>
+            <p v-else class="ops-empty">{{ connection ? '此策略暂无可恢复的备份' : '连接主机后可查看此策略的历史备份' }}</p>
+          </template>
+          <div v-else-if="tab === 'results'" class="results-card">
           <div v-if="scan" class="table-scroll"><table><thead><tr><th>检查对象</th><th>结果</th><th>说明</th><template v-if="scan.feature === 'activation'"><th>服务序列号</th><th>激活密钥</th><th>主机 SN 码</th></template></tr></thead><tbody><tr v-for="item in scan.findings" :key="item.id"><td><span class="object-cell"><Icon v-if="item.id === 'activation'" name="monitor" :size="16" />{{ item.id === 'activation' ? '系统激活' : item.id }}</span></td><td><span class="badge" :class="tone(item.status)">{{ label(item.status) }}</span></td><td class="cell-note wrap">{{ item.detail }}<template v-if="scan.feature === 'activation' && !scan.activation?.serialNumber"><br>服务序列号{{ ({ MISSING: '文件不存在', UNREADABLE: '读取失败', INVALID: '字段格式无效' })[scan.activation?.serialStatus] || '未获取' }}</template></td><template v-if="scan.feature === 'activation'"><td class="mono wrap">{{ scan.activation?.serialNumber || '未获取' }}</td><td><div class="key-cell"><span class="wrap">{{ activationRecord?.activationKey ? showKey ? activationRecord.activationKey : '••••••••' : '无' }}</span><button v-if="activationRecord?.activationKey" class="icon-button tiny" :aria-label="showKey ? '隐藏激活密钥' : '显示激活密钥'" @click="showKey = !showKey"><Icon name="eye" :size="15" /></button></div></td><td class="cell-note">由目标系统自动绑定</td></template></tr></tbody></table></div>
-          <div v-else class="results-empty"><Icon name="scan" :size="28" /><strong>{{ connection ? '等待检查当前策略' : '连接主机后开始检查' }}</strong><p>{{ connection ? '点击上方扫描按钮，结果将在这里显示。' : '核对指纹并连接 SSH 后，即可读取系统与策略状态。' }}</p></div>
-          <footer class="results-footer"><Icon name="check" :size="13" /><span>{{ scan ? '结果与当前目标关联' : '扫描只读取当前状态' }}</span><span class="footer-host">{{ connection?.host || '尚未连接' }}</span></footer>
+            <p v-else class="ops-empty">尚无检查结果</p>
+            <div class="verify" v-if="connection">
+              <button class="button" :disabled="locked" @click="inspect"><Icon name="circleCheck" :size="16" />验证</button>
+            </div>
+          </div>
+                  <section v-else class="activity-card"><header><h3><Icon name="history" :size="16" />操作记录</h3><span>当前会话</span></header><div v-for="(item, index) in activity" :key="index" class="activity-item"><time>{{ item.time }}</time><span class="activity-dot"><Icon :name="item.icon" :size="12" /></span><div><strong>{{ item.title }}</strong><p>{{ item.detail }}</p></div></div><p v-if="!activity.length" class="activity-empty">本次会话暂无操作记录。</p></section>
         </section>
-
-        <details v-if="hasBackup" class="advanced-panel"><summary><span><Icon name="history" :size="16" />历史备份与恢复</span><span>高级操作 <Icon name="down" :size="13" /></span></summary><div><p>卸载会恢复首次变更前的配置，也可选择指定的历史备份。</p><div class="backup-actions"><select v-model="params.backupId" aria-label="本功能历史备份" :disabled="busy"><option value="">请选择备份</option><option v-for="item in selectedBackups" :key="item.backupId" :value="item.backupId">{{ new Date(item.createdAt).toLocaleString() }} · {{ item.backupId }}</option></select><button class="button compact" :disabled="busy || !connection || !params.backupId" @click="beginAction('RESTORE')">恢复该备份</button></div></div></details>
-
-        <section class="activity-card"><header><h3><Icon name="history" :size="16" />操作记录</h3><span>当前会话</span></header><div v-for="(item, index) in activity.slice(0, 5)" :key="index" class="activity-item"><time>{{ item.time }}</time><span class="activity-dot"><Icon :name="item.icon" :size="12" /></span><div><strong>{{ item.title }}</strong><p>{{ item.detail }}</p></div></div><p v-if="!activity.length" class="activity-empty">本次会话暂无操作记录。</p></section>
       </div>
     </div>
 
@@ -139,7 +278,7 @@ watchEffect(() => {
       <header class="dialog-header"><div><div class="section-eyebrow">TOOLHELPER / CONNECTION</div><h2 id="connection-title">连接管理</h2></div><button class="icon-button" aria-label="关闭连接管理" :disabled="busy" @click="closeConnection"><Icon name="close" /></button></header>
       <p class="dialog-subtitle">先核对主机身份，再通过 SSH 认证。连接不会自动部署或重启。</p>
       <form @submit.prevent="connectFromDialog"><div v-if="!connection" class="form-grid"><label>主机 IP 或 DNS<input v-model="host" :disabled="busy" maxlength="253" required /></label><label>SSH 端口<input v-model.number="port" type="number" min="1" max="65535" :disabled="busy" required /></label><label>SSH 用户名<input v-model="username" :disabled="busy" maxlength="64" autocomplete="off" required /></label><label>SSH 密码<input v-model="password" type="password" :disabled="busy" maxlength="2048" autocomplete="new-password" required /></label></div>
-        <div v-if="connection" class="connection-info"><strong>{{ targetText }}</strong><p>{{ connection.system.os }} {{ connection.system.version }} · {{ connection.system.arch }} · {{ connection.system.display }} · UID {{ connection.system.uid }}</p></div>
+        <div v-if="connection" class="connection-info"><strong>{{ targetText }}</strong><p>{{ connection.system.os }} {{ connection.system.version }} · {{ connection.system.arch }} · {{ connection.system.display }} · {{ connection.system.timezone }} · UID {{ connection.system.uid }}</p></div>
         <div class="fingerprint-box"><Icon name="fingerprint" :size="23" /><div><strong>{{ connection || key?.trusted ? '主机指纹已信任' : key ? '已探测，请通过可信渠道核对' : '请先探测主机指纹' }}</strong><p class="wrap mono">{{ fingerprint || '尚未获取指纹' }}</p><small v-if="key && !connection">{{ key.algorithm }} · {{ key.host }}:{{ key.port }}</small></div></div>
         <div v-if="!connection" class="button-row"><button type="button" class="button" :disabled="busy || !caps" @click="probe">探测主机指纹</button><button type="button" class="button" :disabled="busy || !key || key.trusted" @click="trust">核对并信任指纹</button></div>
         <div v-if="connection && connection.system.uid !== '0'" class="sudo-status"><Icon name="lock" :size="17" /><span>{{ sudoRemembered ? 'sudo 密码已临时记住' : 'sudo 待验证' }}</span><button type="button" class="text-action" :disabled="busy" @click="clearSudo">清除凭据</button></div>
@@ -165,3 +304,4 @@ watchEffect(() => {
 </template>
 
 <style scoped src="../assets/styles/kylin-workbench.css"></style>
+<style scoped src="../assets/styles/security-ops.css"></style>

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { createRenderer } from 'vue'
 import { createDeviceMacApi } from '../src/api/deviceMac.js'
 import { useDeviceMac, createMacDraft } from '../src/composables/useDeviceMac.js'
+import { addressPrefix, describeMapping } from '../src/utils/deviceMacResults.js'
 
 const settle = () => new Promise(resolve => setImmediate(resolve))
 const observation = ip => ({ ipAddress: ip, macAddress: '02:11:22:33:44:55', source: 'WINDOWS_NEIGHBOR', neighborState: 'Reachable', status: 'MAPPING_FOUND', interfaceIndex: 18, checkedAt: '2026-11-25T01:00:00Z' })
@@ -72,6 +73,54 @@ test('切换工具保留草稿和任务，不自动取消；重新进入恢复�
   const second = mount(api, draft)
   try { await settle(); assert.equal(second.state.rows.value.length, 1); assert.ok(second.state.rows.value[0].lastObservation); assert.equal(second.state.running.value, false) }
   finally { second.unmount() }
+})
+
+test('单行重查只改变本行状态，取消和重新加载都不会将历史观察算作新映射', async () => {
+  const first = row(), second = row('192.168.1.2')
+  const ledger = { revision: 'r1', records: [first, second].map(item => ({ ...item, lastObservation: observation(item.ipAddress) })) }
+  let active = null
+  const vm = mount({
+    ledger: async () => structuredClone(ledger),
+    active: async () => active,
+    submit: async ({ items }) => {
+      if (items.length === 2) return { taskId: 'both', status: 'COMPLETED', total: 2, done: 2,
+        results: items.map(item => ({ ...item, status: 'MAPPING_FOUND', observation: observation(item.ipAddress) })) }
+      assert.deepEqual(items, [{ recordId: first.recordId, ipAddress: first.ipAddress }])
+      active = { taskId: 'single', status: 'RUNNING', done: 0, total: 1, results: [] }
+      return active
+    },
+    cancel: async id => {
+      assert.equal(id, 'single')
+      active = null
+      return { taskId: id, status: 'CANCELLED', done: 1, total: 1,
+        results: [{ recordId: first.recordId, ipAddress: first.ipAddress, status: 'QUERY_CANCELLED' }] }
+    }
+  })
+  const state = vm.state
+  const display = item => describeMapping(state.rowResult(item), state.observation(item), state.querying(item))
+  try {
+    await settle()
+    const [a, b] = state.rows.value
+    assert.equal(display(a).state, 'history')
+    await state.query()
+    assert.equal(display(a).state, 'ok')
+    await state.query(a)
+    assert.equal(display(a).label, '查询中')
+    assert.equal(display(b).state, 'ok')
+    await state.cancel()
+    assert.equal(display(a).label, '已取消')
+    assert.equal(display(b).state, 'ok')
+    assert.match(state.notice.value, /取消 1/)
+    await state.reload()
+    assert.equal(display(state.rows.value[1]).state, 'history')
+  } finally { vm.unmount() }
+})
+
+test('IP 分布仅在有效且相同的地址前缀下显示尾号', () => {
+  assert.equal(addressPrefix([row(), row(' 192.168.1.120 ')]), '192.168.1.*')
+  for (const ip of ['192.168.2.1', '', '192.168.1.256', '192.168.1.02', '192.168.1.x']) {
+    assert.equal(addressPrefix([row(), row(ip)]), '')
+  }
 })
 
 test('离开页面后迟到的台账响应不覆盖共享草稿', async () => {

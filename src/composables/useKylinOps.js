@@ -13,12 +13,23 @@ export const kylinLabel = value => ({ ACTIVATED: '已激活', NOT_ACTIVATED: '�
   VALIDATING: '语法与完整性检查', APPLYING: '应用策略', VERIFYING: '后置验证', UPLOADING: '上传补丁', INSTALLING: '安装补丁', REPAIR: '修复', TEMP_CLEANUP_FAILED: '临时目录清理失败',
   ACTIVATE: '密钥激活', GETTING_QR: '获取二维码', WAITING_CODE: '等待微信扫码及激活码', SUBMITTING_CODE: '已提交激活码', ACTIVATING: '正在激活', COMPLETED: '已完成' }[value] || value)
 
+// 这些值是表单默认值，不能当作从主机读取的配置。
+export function createKylinParams(feature) {
+  return {
+    desktopUser: '', schedule: feature === 'logs' ? '0 1 1 * *' : '0 0 1 * *', journalDays: 30, fileDays: 365,
+    listenAddress: '127.0.0.1', port: 5901, allowedCidr: '', optimizationIds: [], backupId: ''
+  }
+}
+
 export function useKylinOps(api = kylinOpsApi, confirm = message => window.confirm(message)) {
   const caps = ref(null), connection = ref(null), key = ref(null), feature = ref('activation'), action = ref('DEPLOY')
   const host = ref(''), port = ref(22), username = ref(''), password = ref(''), sudoPassword = ref(''), vncPassword = ref('')
-  const params = ref({ desktopUser: '', schedule: '0 0 1 * *', journalDays: 30, fileDays: 365,
-    listenAddress: '127.0.0.1', port: 5901, allowedCidr: '', optimizationIds: [], backupId: '' })
-  const scan = ref(null), plan = ref(null), task = ref(null), backups = ref([]), error = ref(null), pending = ref(false), notice = ref('')
+  const drafts = new Map()
+  const params = ref(createKylinParams(feature.value))
+  // 每个连接内按策略保留最近一次检查；开始变更后，旧结果不能代表变更后的状态。
+  const checks = ref({})
+  const scan = computed(() => checks.value[feature.value] ?? null)
+  const plan = ref(null), task = ref(null), backups = ref([]), error = ref(null), pending = ref(false), notice = ref('')
   const confirmed = ref(false)
   const sudoRemembered = ref(false)
   const activationTask = ref(null), activationDialog = ref(''), activationQrUrl = ref('')
@@ -68,7 +79,9 @@ export function useKylinOps(api = kylinOpsApi, confirm = message => window.confi
       caps.value = capabilities; connection.value = liveConnection
       if (activation && liveConnection && activation.connectionId === liveConnection.connectionId) {
         activationTask.value = activation; activationUncertain.value = false
-        if (activation.scan && feature.value === 'activation' && (!scan.value || Date.parse(activation.scan.checkedAt) > Date.parse(scan.value.checkedAt))) scan.value = activation.scan
+        if (activation.scan && (!checks.value.activation || Date.parse(activation.scan.checkedAt) > Date.parse(checks.value.activation.checkedAt))) {
+          checks.value.activation = activation.scan
+        }
         if (activationCredential && activation.scan?.findings?.[0]?.status !== 'UNKNOWN' && activation.scan) {
           rememberSudo(activationCredential.password, activationCredential.context); activationCredential = null
         }
@@ -96,7 +109,7 @@ export function useKylinOps(api = kylinOpsApi, confirm = message => window.confi
         if (disposed || ticket !== generation) return
         backups.value = records
       }
-      if (!liveConnection) { plan.value = null; scan.value = null; backups.value = []; clearActivation(); if (task.value?.feature === 'activation') task.value = null }
+      if (!liveConnection) { plan.value = null; checks.value = {}; backups.value = []; clearActivation(); if (task.value?.feature === 'activation') task.value = null }
     } catch (failure) { if (!disposed && ticket === generation) { clearRejectedSudo(failure); error.value = failure } }
     finally { if (!disposed && ticket === generation) { clearTimeout(timer); timer = setTimeout(refresh, running.value ? 1000 : 10000) } }
   }
@@ -115,7 +128,7 @@ export function useKylinOps(api = kylinOpsApi, confirm = message => window.confi
   }
   const disconnect = () => busy.value ? undefined : perform(async () => {
     clearSudo()
-    await api.disconnect(connection.value.connectionId, signal); connection.value = null; scan.value = null; plan.value = null; backups.value = []
+    await api.disconnect(connection.value.connectionId, signal); connection.value = null; checks.value = {}; plan.value = null; backups.value = []
     sudoPassword.value = ''; vncPassword.value = ''
   })
   async function inspect() {
@@ -124,9 +137,9 @@ export function useKylinOps(api = kylinOpsApi, confirm = message => window.confi
     const body = { connectionId: connection.value.connectionId, feature: feature.value, sudoPassword: operationPassword() }
     await perform(async () => {
       const result = await api.scan(body, signal)
-      if (!disposed) {
+      if (!disposed && connection.value?.connectionId === body.connectionId && feature.value === body.feature) {
         if (body.feature !== 'patch' && (body.feature !== 'activation' || result.findings?.[0]?.status !== 'UNKNOWN')) rememberSudo(body.sudoPassword, context)
-        scan.value = result; plan.value = null
+        checks.value[body.feature] = result; plan.value = null
       }
     })
     body.sudoPassword = ''; sudoPassword.value = ''
@@ -249,13 +262,28 @@ export function useKylinOps(api = kylinOpsApi, confirm = message => window.confi
     })
     if (!error.value) closeActivation()
   }
-  watch(() => connection.value?.connected === false ? null : connection.value?.connectionId, () => { clearSudo(); clearActivation() }, { flush: 'sync' })
+  watch(() => connection.value?.connected === false ? null : connection.value?.connectionId, (_id, previous) => {
+    clearSudo()
+    clearActivation()
+    if (previous) {
+      drafts.clear()
+      checks.value = {}
+      backups.value = []
+      params.value = createKylinParams(feature.value)
+    }
+  }, { flush: 'sync' })
+  watch(() => task.value?.taskId, id => {
+    if (id && task.value.feature) delete checks.value[task.value.feature]
+  })
   watch(() => task.value?.code, code => clearRejectedSudo({ code }), { flush: 'sync' })
   watch([host, port], () => { key.value = null; password.value = '' })
-  watch(feature, value => {
-    scan.value = null; plan.value = null; confirmed.value = false; sudoPassword.value = ''; vncPassword.value = ''
+  watch(feature, (value, previous) => {
+    plan.value = null; confirmed.value = false; sudoPassword.value = ''; vncPassword.value = ''
     action.value = caps.value?.features.find(item => item.id === value)?.actions[0] || ''
-    params.value.schedule = value === 'logs' ? '0 1 1 * *' : '0 0 1 * *'
+    // 不同策略共用 schedule、listenAddress 等字段名，切换时独立保存草稿。
+    drafts.set(previous, params.value)
+    params.value = drafts.get(value) || createKylinParams(value)
+    params.value.backupId = ''
   })
   watch([action, params], closePlan, { deep: true })
   watch(plan, value => { if (!value) { planPassword = ''; clearTimeout(planTimer) } }, { flush: 'sync' })
@@ -265,7 +293,7 @@ export function useKylinOps(api = kylinOpsApi, confirm = message => window.confi
     disposed = true; generation++; clearTimeout(timer); clearSudo(); closePlan(); clearActivation(); controller.abort(); password.value = ''; vncPassword.value = ''
   })
   return { caps, connection, key, feature, action, host, port, username, password, sudoPassword, vncPassword, params,
-    scan, plan, task, backups, error, pending, notice, confirmed, running, busy, currentFeature, refresh, probe, trust,
+    scan, checks, plan, task, backups, error, pending, notice, confirmed, running, busy, currentFeature, refresh, probe, trust,
     connect, disconnect, inspect, preview, beginAction, approve, closePlan, execute, cancel, sudoRemembered, clearSudo,
     activationTask, activationDialog, activationQrUrl, activationForm, activationRecord, activationRunning, activationUncertain, activationDraft, codeSubmitted,
     openActivation, openActivationExport, closeActivation, startActivation, submitActivationCode, cancelActivation, exportActivation }

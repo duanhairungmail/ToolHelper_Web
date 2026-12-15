@@ -4,6 +4,9 @@ import * as Vue from 'vue'
 import { createEarlyModbusMqttDraft, useEarlyModbusMqtt } from '../src/composables/useEarlyModbusMqtt.js'
 import { useMqttModbusSession } from '../src/composables/useMqttModbusSession.js'
 import { useEarlyProtocolWorkbench } from '../src/composables/useEarlyProtocolWorkbench.js'
+import { useMeterIoWorkbench } from '../src/composables/useMeterIoWorkbench.js'
+import { useMqttNavigation } from '../src/composables/useMqttNavigation.js'
+import { previewFrame } from '../src/utils/earlyProtocolPreview.js'
 import { IO_DOWN, IO_UP } from '../src/utils/simulatedIo.js'
 
 async function mount(draft = createEarlyModbusMqttDraft()) {
@@ -39,6 +42,59 @@ async function mount(draft = createEarlyModbusMqttDraft()) {
   await new Promise(resolve => setImmediate(resolve))
   return { editor, runtime, workbench, calls, unmount: () => app.unmount() }
 }
+
+test('预览与 Java 编码样例相符：一基地址、线圈低位优先，非法范围不生成帧', () => {
+  const device = createEarlyModbusMqttDraft().devices.value[0]
+  device.inputRegisters[0] = 880
+  assert.equal(previewFrame(device, 'input', 1, 1).response, '01 04 02 03 70 B8 24')
+  device.holdingRegisters[38] = 2
+  assert.match(previewFrame(device, 'holding', 39, 1).response, /^01 03 02 00 02 /)
+  device.coils = [true, true, false, false, true, false, false, false, false, true]
+  const coils = previewFrame(device, 'coils', 1, 10)
+  assert.equal(coils.query, '01 01 00 01 00 0A ED CD')
+  assert.match(coils.response, /^01 01 02 13 02 /)
+  assert.equal(previewFrame(device, 'coils', 0, 1), null)
+  assert.equal(previewFrame(device, 'holding', 39, 2), null)
+  device.inputRegisters[1] = ''
+  assert.equal(previewFrame(device, 'input', 1, 2), null)
+})
+
+test('跨页跟随电表和 I/O 网关，查看其他网关时编辑对象仍指向自己的绑定', async () => {
+  const vm = await mount()
+  const scope = Vue.effectScope()
+  try {
+    const { editor, runtime, workbench } = vm
+    const early = Vue.ref(true)
+    const lab = scope.run(() => useMeterIoWorkbench(editor, runtime))
+    const nav = scope.run(() => useMqttNavigation(early, editor, lab, workbench))
+    const detector = editor.activeGateway.value
+    workbench.addGateway()
+    const meter = editor.activeGateway.value
+    editor.bindMeter('ac', meter.key)
+    workbench.addGateway()
+    const io = editor.activeGateway.value
+    editor.bindIo(io.key)
+    await Vue.nextTick()
+    assert.equal(nav.otherPage.value, true)
+    assert.equal(nav.routeGateway.value, detector)
+    early.value = false
+    await Vue.nextTick()
+    assert.equal(nav.currentEntity.value, 'io')
+    editor.selectedGatewayKey.value = meter.key
+    await Vue.nextTick()
+    assert.equal(nav.currentEntity.value, 'ac')
+    nav.pickEntity('dc')
+    assert.equal(nav.routeGateway.value, undefined)
+    nav.followGateway(meter.key)
+    assert.equal(nav.currentEntity.value, 'ac')
+    editor.selectedGatewayKey.value = detector.key
+    await Vue.nextTick()
+    assert.equal(nav.routeGateway.value, meter)
+    early.value = true
+    await Vue.nextTick()
+    assert.equal(nav.routeGateway.value, detector)
+  } finally { scope.stop(); vm.unmount() }
+})
 
 test('ASCII 合并显示可编辑完整字符串，并能按组内地址检索，原始协议结构保持不变', async () => {
   const vm = await mount()

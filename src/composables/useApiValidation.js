@@ -1,5 +1,6 @@
 import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { apiValidation } from '../api/apiValidation.js'
+import { operations } from '../utils/apiValidationResults.js'
 
 export function useApiValidation({ append = () => {}, clear = () => {} } = {}, api = apiValidation) {
   const snapshot = ref(null), endpoints = ref([]), error = ref(null), pending = ref(false), available = ref(false)
@@ -25,7 +26,8 @@ export function useApiValidation({ append = () => {}, clear = () => {} } = {}, a
     const job = data.currentTask
     const marker = job ? `${job.taskId}:${job.status}` : ''
     if (marker && marker !== observed && ['SUCCEEDED', 'FAILED', 'CANCELLED'].includes(job.status)) {
-      append(`${job.operation} · ${job.status} · ${job.message || '已完成'}${job.errorCode ? ' · ' + job.errorCode : ''}`)
+      const status = { SUCCEEDED: '已完成', FAILED: '失败', CANCELLED: '已取消' }[job.status]
+      append([operations[job.operation] || job.operation, status, job.message, job.errorCode].filter(Boolean).join(' · '))
     }
     observed = marker
   }
@@ -74,8 +76,11 @@ export function useApiValidation({ append = () => {}, clear = () => {} } = {}, a
   async function submitSelection() {
     if (!canRun.value || !selectedIds.value.length) return
     const automatic = dialog.value === 'auto'
-    const sideEffects = endpoints.value.some(item => item.sideEffect && selectedIds.value.includes(item.id))
-    if (sideEffects && (automatic || !window.confirm('所选操作包含设备复位或参数写入，可能影响真实设备。确认目标与维护窗口后，仍要执行吗？'))) return
+    const writes = endpoints.value.filter(item => item.sideEffect && selectedIds.value.includes(item.id))
+    const sideEffects = writes.length > 0
+    if (sideEffects && (automatic || !window.confirm(
+      `目标 ${snapshot.value.target}\n操作 ${writes.map(item => item.name).join('、')}\n可能影响真实设备，请确认目标与维护窗口。仍要执行吗？`
+    ))) return
     const body = { connectionId: snapshot.value.connectionId, endpointIds: [...selectedIds.value] }
     dialog.value = ''; tab.value = 'results'
     await perform(automatic ? '启动自动检测' : '提交验证任务', () => automatic

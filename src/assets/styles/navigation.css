@@ -1,0 +1,22 @@
+/* 仅通过 scoped 样式引入，不更改各工具自己的主题。 */
+.nav-surface {
+  font:14px/1.5 "Segoe UI","PingFang SC","Microsoft YaHei UI","Microsoft YaHei",sans-serif;
+  color:#172e42;
+  --line:#e1e8ed;
+  --muted:#647789;
+  --accent:#04796e;
+  --tint:#dff5ef;
+  --shadow:0 2px 4px #1c405407,0 6px 18px #1c405403;
+}
+h1,h2,p { margin:0 }
+button,input,a { font:inherit; color:inherit; border:0; padding:0; background:none }
+a { text-decoration:none }
+button,a { cursor:pointer; display:flex; align-items:center; justify-content:center; gap:8px; transition:color .15s,background-color .15s,border-color .15s,box-shadow .15s }
+button:focus-visible,a:focus-visible { outline:3px solid #50b9b3; outline-offset:-3px }
+svg { flex:none; display:block }
+small { font-size:12px; color:var(--muted) }
+h2 { display:flex; align-items:center; gap:9px; font-size:18px; font-weight:650 }
+kbd { display:inline-flex; align-items:center; justify-content:center; padding:2px 7px; background:#f7f9fa; color:#5f7080; border:1px solid #dce5e9; border-radius:5px; font:12px/1.4 "Segoe UI",sans-serif; white-space:nowrap }
+.icon-btn { width:34px; height:34px; flex:none; color:#546879; border-radius:7px }
+.icon-btn:hover,.subtle:hover { background:#e8f0f3; color:var(--accent) }
+@media(prefers-reduced-motion:reduce) { * { transition:none!important } }

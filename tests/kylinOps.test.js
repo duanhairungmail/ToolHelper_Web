@@ -15,6 +15,38 @@ function mount(overrides = {}, confirm = () => true) {
   return { state, api, unmount: () => app.unmount() }
 }
 
+test('策略草稿按功能隔离，更换连接后清除旧主机的输入及检查结果', async () => {
+  let connectionId = 'first'
+  const vm = mount({ current: async () => ({ connectionId }), scan: async () => ({ feature: 'logs', findings: [] }) })
+  const { feature, params, scan, refresh, inspect } = vm.state
+  const select = async id => { feature.value = id; await nextTick() }
+  try {
+    await settle()
+    await select('logs')
+    params.value.schedule = '0 2 * * *'
+    await select('reboot')
+    assert.equal(params.value.schedule, '0 0 1 * *')
+    await select('vnc')
+    params.value.listenAddress = '127.0.0.2'
+    await select('opengauss')
+    assert.equal(params.value.listenAddress, '127.0.0.1')
+    await select('logs')
+    await inspect()
+    await select('reboot')
+    assert.equal(scan.value, null)
+    await select('logs')
+    await refresh()
+    assert.equal(params.value.schedule, '0 2 * * *')
+    assert.equal(scan.value.feature, 'logs')
+    connectionId = 'second'
+    await refresh()
+    assert.equal(scan.value, null)
+    assert.equal(params.value.schedule, '0 1 1 * *')
+    await select('vnc')
+    assert.equal(params.value.listenAddress, '127.0.0.1')
+  } finally { vm.unmount() }
+})
+
 test('补丁修复需确认才安装，扫描和验证只读取最新结果', async () => {
   let reads = 0, writes = 0
   const vm = mount({ capabilities: async () => ({ features: [{ id: 'patch', actions: ['REPAIR'] }] }),

@@ -33,6 +33,7 @@ toolhelper:
     supported-versions:
       - 0.6.72
       - 0.6.77
+      - 0.6.81
   max-download-bytes: 536870912
   max-extracted-bytes: 2147483648
   max-entry-bytes: 1073741824
