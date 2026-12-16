@@ -103,8 +103,8 @@ public class AppUpdateService {
         int order = compareVersions(selection.version(), currentVersion);
         boolean supported = supportedInstall();
         return new Check(currentVersion, selection.version(), order > 0, supported,
-                release.path("published_at").asText(""), limit(release.path("name").asText(""), 200),
-                limit(release.path("body").asText(""), 12000), selection.size(), id,
+                release.path("published_at").asString(""), limit(release.path("name").asString(""), 200),
+                limit(release.path("body").asString(""), 12000), selection.size(), id,
                 order < 0 ? "远端版本低于当前版本，已禁止降级" : order == 0 ? "当前已是最新正式版" : supported ? "发现可用更新" : "当前安装形态不支持自动更新，请使用官方完整 ZIP 手动更新");
     }
 
@@ -295,14 +295,14 @@ public class AppUpdateService {
             Path directory=updateRoot().resolve(id).normalize(); Path state=directory.resolve(".task.json");
             if(!directory.startsWith(updateRoot()) || !Files.isRegularFile(state) || Files.isSymbolicLink(directory) || Files.isSymbolicLink(state)) return null;
             JsonNode value=jsonFiles.read(state, JsonNode.class);
-            if(!id.equals(value.path("taskId").asText()) || !VERSION.matcher(value.path("version").asText()).matches()) return null;
-            UpdateTask task=new UpdateTask(id,value.path("version").asText(),value.path("totalBytes").asLong(),directory.toString(),value.path("keyHash").asText(""));
-            task.selectionId=value.path("selectionId").asText("");
-            task.updatedAt=Instant.parse(value.path("updatedAt").asText());
-            task.applyKeyHash=value.path("applyKeyHash").asText("");
-            task.status=value.path("status").asText("INTERRUPTED"); task.downloaded=value.path("downloadedBytes").asLong();
-            task.errorCode=value.path("errorCode").isNull()?null:value.path("errorCode").asText();
-            task.message=value.path("message").asText("更新状态已恢复"); task.digest=value.path("digest").isNull()?null:value.path("digest").asText();
+            if(!id.equals(value.path("taskId").asString()) || !VERSION.matcher(value.path("version").asString()).matches()) return null;
+            UpdateTask task=new UpdateTask(id,value.path("version").asString(),value.path("totalBytes").asLong(),directory.toString(),value.path("keyHash").asString(""));
+            task.selectionId=value.path("selectionId").asString("");
+            task.updatedAt=Instant.parse(value.path("updatedAt").asString());
+            task.applyKeyHash=value.path("applyKeyHash").asString("");
+            task.status=value.path("status").asString("INTERRUPTED"); task.downloaded=value.path("downloadedBytes").asLong();
+            task.errorCode=value.path("errorCode").isNull()?null:value.path("errorCode").asString();
+            task.message=value.path("message").asString("更新状态已恢复"); task.digest=value.path("digest").isNull()?null:value.path("digest").asString();
             return task;
         } catch(Exception error) { return null; }
     }
@@ -328,13 +328,13 @@ public class AppUpdateService {
             if(!Files.isRegularFile(path)) path=Path.of(handoffRoot).resolve("app-update-transaction.json");
             if(!Files.isRegularFile(path)) throw new IOException("transaction missing");
             JsonNode value=jsonFiles.read(path,JsonNode.class);
-            if(value.path("schemaVersion").asInt()!=1 || !id.equals(value.path("taskId").asText()) || !Path.of(installRoot).toAbsolutePath().normalize().equals(Path.of(value.path("installRoot").asText())) ) throw new IOException("transaction mismatch");
-            String phase=value.path("phase").asText(); String status=switch(phase) {
-                case "COMMITTED" -> compareVersions(currentVersion,value.path("newVersion").asText()) >= 0 ? "SUCCEEDED" : "RECOVERY_REQUIRED"; case "ROLLED_BACK", "FAILED" -> "FAILED";
+            if(value.path("schemaVersion").asInt()!=1 || !id.equals(value.path("taskId").asString()) || !Path.of(installRoot).toAbsolutePath().normalize().equals(Path.of(value.path("installRoot").asString())) ) throw new IOException("transaction mismatch");
+            String phase=value.path("phase").asString(); String status=switch(phase) {
+                case "COMMITTED" -> compareVersions(currentVersion,value.path("newVersion").asString()) >= 0 ? "SUCCEEDED" : "RECOVERY_REQUIRED"; case "ROLLED_BACK", "FAILED" -> "FAILED";
                 default -> "RECOVERY_REQUIRED";
             };
             String message=switch(status) { case "SUCCEEDED" -> "新版本已通过健康检查并完成更新"; case "FAILED" -> phase.equals("ROLLED_BACK") ? "更新失败，已恢复旧版本文件" : "更新失败，旧版安装未切换"; case "RECOVERY_REQUIRED" -> "更新恢复状态待人工核对，请勿重复应用"; default -> "启动器正在执行更新事务"; };
-            return new TaskView(id,value.path("newVersion").asText(),status,0,0,status.equals("FAILED") ? (phase.equals("ROLLED_BACK") ? "UPDATE_ROLLED_BACK" : "UPDATE_FAILED") : null,message);
+            return new TaskView(id,value.path("newVersion").asString(),status,0,0,status.equals("FAILED") ? (phase.equals("ROLLED_BACK") ? "UPDATE_ROLLED_BACK" : "UPDATE_FAILED") : null,message);
         } catch(Exception error) { return new TaskView(id,fallbackVersion,"RECOVERY_REQUIRED",0,0,"UPDATE_RESULT_UNKNOWN","更新事务结果待核对，请查看启动器日志；不要重复应用"); }
     }
     private static String hashKey(String key) { return SecurePaths.hash(key); }
@@ -353,14 +353,14 @@ public class AppUpdateService {
     }
 
     Selection select(JsonNode release) {
-        String tag=release.path("tag_name").asText("");
+        String tag=release.path("tag_name").asString("");
         String version=tag.startsWith("v")?tag.substring(1):tag;
         requireValidVersion(version);
         String zipName="ToolHelper_Web_v"+version+".zip", sumName=zipName+".sha256";
         JsonNode zip=null, sum=null; int zips=0, sums=0;
         for (JsonNode asset:release.path("assets")) {
-            if (zipName.equals(asset.path("name").asText())) { zip=asset; zips++; }
-            if (sumName.equals(asset.path("name").asText())) { sum=asset; sums++; }
+            if (zipName.equals(asset.path("name").asString())) { zip=asset; zips++; }
+            if (sumName.equals(asset.path("name").asString())) { sum=asset; sums++; }
         }
         if (release.path("id").asLong()<=0 || zips!=1 || sums!=1) throw new ApiException(422,"UPDATE_ASSET_INVALID","Release 必须包含唯一匹配的 ZIP 和 SHA-256 文件");
         long size=zip.path("size").isIntegralNumber() ? zip.path("size").asLong(-1) : -1;
@@ -375,14 +375,14 @@ public class AppUpdateService {
     private static String digest(JsonNode asset) {
         JsonNode value = asset.path("digest");
         if (value.isMissingNode() || value.isNull()) return "";
-        String digest = value.asText("");
+        String digest = value.asString("");
         if (!digest.matches("sha256:[0-9a-fA-F]{64}"))
             throw new ApiException(422, "UPDATE_DIGEST_INVALID", "GitHub 资产摘要格式无效");
         return digest.substring(7).toLowerCase(Locale.ROOT);
     }
 
     private URI assetUri(JsonNode asset,String tag,String expectedName) {
-        String value=asset.path("browser_download_url").asText(""); URI uri;
+        String value=asset.path("browser_download_url").asString(""); URI uri;
         try { uri=URI.create(value); } catch (IllegalArgumentException ex) { throw new ApiException(422,"UPDATE_ASSET_URL_INVALID","Release 资产地址无效"); }
         OfficialDownloadClient.validateUrl(uri);
         if (!"github.com".equals(uri.getHost()) || !("/"+REPOSITORY+"/releases/download/"+tag+"/"+expectedName).equals(uri.getRawPath()) || uri.getRawQuery()!=null || uri.getRawFragment()!=null)
@@ -470,8 +470,8 @@ public class AppUpdateService {
         List<String> files = new ArrayList<>();
         Set<String> seen = new HashSet<>();
         for (JsonNode item : declared) {
-            if (!item.isTextual()) throw new IOException("安装清单文件名无效");
-            String relative = item.asText();
+            if (!item.isString()) throw new IOException("安装清单文件名无效");
+            String relative = item.asString();
             manifestPath(root, relative);
             if (!seen.add(relative.toLowerCase(Locale.ROOT))) throw new IOException("安装清单包含重复路径");
             files.add(relative);
@@ -497,7 +497,7 @@ public class AppUpdateService {
             Path journal = state.resolve("app-update-transaction.json");
             SecurePaths.checkAncestors(journal);
             if (Files.exists(journal, LinkOption.NOFOLLOW_LINKS)
-                    && !Set.of("COMMITTED", "ROLLED_BACK", "FAILED").contains(jsonFiles.read(journal, JsonNode.class).path("phase").asText())) {
+                    && !Set.of("COMMITTED", "ROLLED_BACK", "FAILED").contains(jsonFiles.read(journal, JsonNode.class).path("phase").asString())) {
                 throw new IOException("之前的更新事务尚未确认完成");
             }
             if (Files.exists(state.resolve("app-update-handoff.json"), LinkOption.NOFOLLOW_LINKS)) {

@@ -24,8 +24,8 @@ class DbxInstallationStoreTest {
     }
     @Test void requiresExactLayoutAndMatchingPackageVersionAndDetectsExternalUpdate() throws Exception {
         var props = ToolHelperProperties.forTests(root);
-        try (var data = new LocalDataRoot(props)) {
-            var store = new DbxInstallationStore(props, new JsonFiles(mapper), data);
+        try (var data = new LocalDataRoot(props);
+             var store = new DbxInstallationStore(props, new JsonFiles(mapper), data)) {
             fixture(store.current(), "0.6.71-beta.20261119.2");
             assertEquals("PLUGIN_LAYOUT_UNSUPPORTED", assertThrows(ApiException.class, () -> store.makeCandidate(store.current(), asset, FILES)).code());
             fixture(store.current(), "0.6.72-beta.20261119.2");
@@ -39,8 +39,8 @@ class DbxInstallationStoreTest {
     }
     @Test void preservesCompleteDataIncludingKeyAndRejectsUnknownApplicationFiles() throws Exception {
         var props = ToolHelperProperties.forTests(root);
-        try (var data = new LocalDataRoot(props)) {
-            var store = new DbxInstallationStore(props, new JsonFiles(mapper), data);
+        try (var data = new LocalDataRoot(props);
+             var store = new DbxInstallationStore(props, new JsonFiles(mapper), data)) {
             fixture(store.current(), "0.6.72-beta.20261119.2");
             var manifest = store.makeCandidate(store.current(), asset, FILES);
             Path userData = store.current().resolve("app/data"); Files.createDirectories(userData.resolve(".dbx"));

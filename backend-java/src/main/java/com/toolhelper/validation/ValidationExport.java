@@ -1,10 +1,7 @@
 package com.toolhelper.validation;
 
 import com.toolhelper.support.ApiException;
-import java.io.*;
-import java.nio.charset.StandardCharsets;
 import java.util.*;
-import java.util.zip.*;
 import static com.toolhelper.validation.ValidationModels.*;
 
 /** 仅生成文本表格OOXML，不接收客户端文件路径、XML、公式或宏；无第三方运行时依赖。 */

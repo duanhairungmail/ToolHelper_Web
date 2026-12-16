@@ -55,7 +55,7 @@ public final class KylinBackupStore {
         try {
             var node = json.readTree(KylinFiles.read(path(id, ".applied"), 65536));
             Map<String, String> values = new LinkedHashMap<>();
-            node.properties().forEach(entry -> values.put(entry.getKey(), entry.getValue().asText()));
+            node.properties().forEach(entry -> values.put(entry.getKey(), entry.getValue().asString()));
             return values;
         } catch (IOException invalid) { throw new ApiException(409, "BACKUP_STATE_UNKNOWN", "缺少变更后状态记录，需先人工核对远程状态"); }
     }

@@ -85,6 +85,9 @@ public final class KylinExecutor {
             step.accept("VERIFYING");
             var after = KylinProbe.state(ssh, prepared.paths(), prepared.units(), sudo, sudoPassword, cancelled);
             verify(prepared, files, after);
+            if (prepared.restore() == null && prepared.optimizations().stream().anyMatch(opt -> opt.id().equals("session"))
+                    && KylinSessionOptimization.processesRunning(ssh, sudo, sudoPassword))
+                throw new ApiException(409, "KYLIN_OPTIMIZATION_VERIFY_FAILED", "会话残留进程仍在运行，请核对是否被其他入口重新拉起");
             backups.receipt(plan.backupId(), after);
         } catch (RuntimeException failure) {
             if (changed) {
@@ -155,8 +158,9 @@ public final class KylinExecutor {
                         if (!prepared.before().get("unit." + index).equals("MISSING")) script.append("systemctl disable --now ").append(quote(unit))
                                 .append("\nsystemctl mask ").append(quote(unit)).append('\n');
                     }
-                    for (String path : opt.files()) if (!prepared.before().get("file." + prepared.paths().indexOf(path)).equals("MISSING"))
+                    for (String path : opt.files()) if ((!opt.id().equals("session") || KylinSessionOptimization.BINARIES.contains(path)) && !prepared.before().get("file." + prepared.paths().indexOf(path)).equals("MISSING"))
                         script.append("chmod a-x -- ").append(quote(path)).append('\n');
+                    if (opt.id().equals("session")) script.append(KylinSessionOptimization.disable(prepared.before(), prepared.paths()));
                 }
             }
             default -> throw new IllegalStateException("Unexpected feature");
@@ -231,7 +235,9 @@ public final class KylinExecutor {
             if (!state.contains("|" + expected + "|")) throw new ApiException(409, "KYLIN_SERVICE_VERIFY_FAILED", "VNC服务运行状态未达到预期");
         }
         if (prepared.view().feature().equals("optimization")) {
-            for (int i = 0; i < prepared.paths().size(); i++) if (!prepared.before().get("file." + i).equals("MISSING")) {
+            boolean session = prepared.optimizations().stream().anyMatch(opt -> opt.id().equals("session"));
+            if (session) KylinSessionOptimization.verify(prepared.before(), after, prepared.paths());
+            for (int i = 0; i < prepared.paths().size(); i++) if ((!session || !KylinSessionOptimization.paths().contains(prepared.paths().get(i)) || KylinSessionOptimization.BINARIES.contains(prepared.paths().get(i))) && !prepared.before().get("file." + i).equals("MISSING")) {
                 String value = after.get("file." + i);
                 if (value.equals("MISSING") || (Integer.parseInt(value.split("\\|")[1], 8) & 0111) != 0)
                     throw new ApiException(409, "KYLIN_OPTIMIZATION_VERIFY_FAILED", "选中文件未移除执行位");

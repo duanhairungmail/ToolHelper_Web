@@ -74,10 +74,10 @@ class ReleaseClientTest {
             assertThrows(IOException.class, () -> client.download(asset, root.resolve("long.part"), (a, b) -> {}));
         }
     }
-    private class Client extends ReleaseClient implements AutoCloseable {
+    private class Client extends ReleaseClient {
         Client() { super(ToolHelperProperties.forTests(root), json); }
     }
-    private class DownloadClient extends OfficialDownloadClient implements AutoCloseable {
+    private class DownloadClient extends OfficialDownloadClient {
         byte[] bytes;
         DownloadClient() { super(ToolHelperProperties.forTests(root)); }
         @Override public InputStream open(URI start, Duration timeout, boolean metadata) { return new ByteArrayInputStream(bytes); }

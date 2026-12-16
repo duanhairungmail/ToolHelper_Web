@@ -17,8 +17,6 @@ class ModbusCodecTest {
     }
 
     @Test void extractsFramesAcrossFragmentsAndConcatenation() {
-        byte[] one = ModbusCodec.request(1, 3, 0x10, 22);
-        byte[] two = ModbusCodec.request(2, 3, 0x10, 22);
         byte[] responseOne = readResponse(1, 3, new byte[44]);
         byte[] responseTwo = readResponse(2, 3, new byte[44]);
         ByteArrayOutputStream buffer = new ByteArrayOutputStream();

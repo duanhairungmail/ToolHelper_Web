@@ -1,7 +1,8 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import Icon from '@/components/NavigationIcon.vue'
-import { appVersion } from '@/config/version'
+import ReleaseNotes from '@/components/ReleaseNotes'
+import { appVersion, installedNotes } from '@/config/version'
 import { appUpdateApi } from '@/api/appUpdate'
 
 const checking = ref(false)
@@ -11,11 +12,22 @@ const serviceVersion = ref(null)
 const requestScope = new AbortController()
 const signal = requestScope.signal
 const checkResult = ref(null)
+const showLatest = ref(false)
 const task = ref(null)
 const errorMessage = ref('')
 let pollTimer
 const isBusy = computed(() => ['QUEUED', 'DOWNLOADING', 'VERIFYING', 'EXTRACTING'].includes(task.value?.status))
 const versionsMatch = computed(() => serviceVersion.value === appVersion)
+const currentVersion = computed(() => serviceVersion.value || appVersion)
+const latestVersion = computed(() => checkResult.value?.latestVersion)
+const differentRelease = computed(() => latestVersion.value && latestVersion.value !== currentVersion.value)
+const notesVersion = computed(() => showLatest.value && differentRelease.value ? latestVersion.value : currentVersion.value)
+const notes = computed(() => {
+  // 同版本优先展示检查返回的完整说明；离线或正文为空时只使用匹配版本的随包说明。
+  const remote = checkResult.value?.releaseNotes?.trim()
+  if (notesVersion.value === latestVersion.value && remote) return remote
+  return notesVersion.value === appVersion ? installedNotes : ''
+})
 const taskBlocksDownload = computed(() => task.value && !['FAILED', 'INTERRUPTED', 'SUCCEEDED'].includes(task.value.status))
 const progress = computed(() => {
   if (!task.value?.totalBytes) return 0
@@ -27,9 +39,11 @@ async function checkUpdate() {
   checking.value = true
   errorMessage.value = ''
   checkResult.value = null
+  showLatest.value = false
   try {
     checkResult.value = await appUpdateApi.check(signal)
     serviceVersion.value = checkResult.value.currentVersion
+    showLatest.value = checkResult.value.updateAvailable
   }
   catch (error) { errorMessage.value = error.message || '检查更新失败，请确认本机服务与网络状态。' }
   finally { checking.value = false }
@@ -93,10 +107,10 @@ onBeforeUnmount(() => {
     <div class="version-grid">
       <section class="version-card installed-card" aria-labelledby="installed-heading">
         <span class="card-icon"><Icon name="monitor" :size="22" /></span>
-        <h2 id="installed-heading">当前版本</h2>
-        <p class="version-number">v{{ appVersion }}</p>
+        <h2 id="installed-heading">{{ serviceVersion ? '已安装版本' : '当前版本' }}</h2>
+        <p class="version-number">v{{ currentVersion }}</p>
         <p v-if="serviceVersion && !versionsMatch" class="version-message error-message">
-          前端版本与本机服务版本不一致，已禁止继续更新。服务版本：{{ serviceVersion }}
+          前端版本 v{{ appVersion }} 与本机服务版本不一致，已禁止继续更新。
         </p>
       </section>
 
@@ -109,7 +123,7 @@ onBeforeUnmount(() => {
           </button>
         </div>
         <p id="check-status" class="version-message" role="status">
-          {{ errorMessage || checkResult?.message || '点击“检查更新”查询 GitHub 正式版。检查失败不会被误报为已是最新。' }}
+          {{ errorMessage || checkResult?.message || (checking ? '正在查询 GitHub 正式版…' : '点击“检查更新”查询 GitHub 最新正式版。') }}
         </p>
         <button v-if="errorMessage || task?.status === 'APPLYING'" class="btn btn-secondary status-button" type="button" :disabled="mutating" @click="refreshTask">核对更新状态</button>
         <div v-if="checkResult" class="release-summary">
@@ -123,12 +137,18 @@ onBeforeUnmount(() => {
       </section>
     </div>
 
-    <section class="version-card" aria-labelledby="notes-heading">
+    <section class="version-card notes-card" aria-labelledby="notes-heading">
       <div class="card-heading">
         <span class="card-icon"><Icon name="code" :size="22" /></span>
         <h2 id="notes-heading">更新说明</h2>
+        <div v-if="differentRelease" class="notes-switch" role="group" aria-label="选择说明版本">
+          <button type="button" :aria-pressed="!showLatest" @click="showLatest = false">当前版本 v{{ currentVersion }}</button>
+          <button type="button" :aria-pressed="showLatest" @click="showLatest = true">最新正式版 v{{ latestVersion }}</button>
+        </div>
+        <span v-else class="notes-version">v{{ notesVersion }}</span>
       </div>
-      <pre class="version-message release-notes">{{ checkResult?.releaseNotes || '暂无更新说明。' }}</pre>
+      <ReleaseNotes v-if="notes" :source="notes" />
+      <p v-else class="version-message">v{{ notesVersion }} 未提供更新说明。</p>
     </section>
 
     <section v-if="task" class="version-card" aria-labelledby="task-heading">
@@ -148,7 +168,7 @@ onBeforeUnmount(() => {
 <style scoped>
 .version-page { display:grid; gap:18px; max-width:1040px; margin-inline:auto; }
 .version-grid { display:grid; grid-template-columns:minmax(200px, 1fr) minmax(0, 2fr); gap:18px; }
-.version-card { padding:24px; border:1px solid var(--border); border-radius:14px; background:var(--surface); }
+.version-card { min-width:0; padding:24px; border:1px solid var(--border); border-radius:14px; background:var(--surface); }
 .installed-card { background:linear-gradient(155deg, var(--surface) 50%, var(--surface-warm) 100%); }
 .card-icon { display:grid; flex:none; place-items:center; width:42px; height:42px; border-radius:10px; color:var(--accent); background:var(--surface-warm); }
 .card-heading { display:flex; align-items:center; flex-wrap:wrap; gap:10px; }
@@ -159,7 +179,23 @@ onBeforeUnmount(() => {
 .version-message { margin:16px 0 0; padding:16px; border:1px solid var(--border-soft); border-radius:9px; background:var(--bg); color:var(--fg-2); font-size:var(--text-sm); line-height:1.6; }
 .release-summary p { margin:12px 0; color:var(--fg-2); }
 .status-button, .release-summary .btn, .version-card > .btn { margin-top:14px; }
-.release-notes { white-space:pre-wrap; overflow-wrap:anywhere; font-family:inherit; }
+.notes-version, .notes-switch button { border:0; border-radius:6px; padding:5px 10px; background:var(--bg); color:var(--fg-2); font-weight:600; overflow-wrap:anywhere; }
+.notes-switch { display:flex; flex-wrap:wrap; gap:6px; margin-left:auto; }
+.notes-switch button:hover, .notes-switch [aria-pressed=true], .notes-version { background:var(--surface-warm); color:var(--accent); }
+.release-notes { margin-top:16px; padding-top:18px; border-top:1px solid var(--border-soft); color:var(--fg-2); font-size:var(--text-sm); line-height:1.8; overflow-wrap:anywhere; }
+.release-notes :deep(:is(h3,h4,h5,h6)) { margin:22px 0 8px; color:var(--fg); font-size:16px; line-height:1.5; }
+.release-notes :deep(h3) { font-size:19px; }
+.release-notes :deep(:is(p,ul,ol,pre)) { margin:10px 0; }
+.release-notes :deep(p) { white-space:pre-line; }
+.release-notes :deep(:is(ul,ol)) { padding-left:1.6em; }
+.release-notes :deep(li + li) { margin-top:6px; }
+.release-notes :deep(li::marker) { color:var(--accent); }
+.release-notes :deep(strong) { color:var(--fg); }
+.release-notes :deep(code) { font: .93em/1.6 var(--font-mono); }
+.release-notes :deep(:not(pre) > code) { padding:2px 5px; background:var(--surface-warm); color:#214da0; border-radius:4px; }
+.release-notes :deep(pre) { padding:12px 16px; background:#172033; color:#edf1f6; border-radius:8px; white-space:pre-wrap; }
+.release-notes :deep(> :first-child) { margin-top:0; }
+.release-notes :deep(> :last-child) { margin-bottom:0; }
 .progress-area { display:grid; gap:8px; margin-top:14px; color:var(--fg-2); font-size:var(--text-sm); }
 .progress-area progress { width:100%; height:12px; accent-color:var(--accent); }
 .task-status { margin-left:auto; font:600 var(--text-xs)/1 var(--font-mono); }

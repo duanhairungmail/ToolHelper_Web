@@ -165,11 +165,16 @@ public final class KylinProbe {
                 boolean present = false, compliant = true;
                 for (String path : item.files()) {
                     String value = state.get("file." + paths.indexOf(path));
-                    if (!value.equals("MISSING")) { present = true; compliant &= (Integer.parseInt(value.split("\\|")[1], 8) & 0111) == 0; }
+                    if (!value.equals("MISSING")) { present = true; if (!item.id().equals("session") || KylinSessionOptimization.BINARIES.contains(path)) compliant &= (Integer.parseInt(value.split("\\|")[1], 8) & 0111) == 0; }
                 }
                 for (String unit : item.units()) {
                     String value = state.get("unit." + units.indexOf(unit));
                     if (!value.equals("MISSING")) { present = true; compliant &= value.endsWith("|inactive|masked") || value.endsWith("|inactive|masked-runtime"); }
+                }
+                if (item.id().equals("session")) {
+                    boolean processes = KylinSessionOptimization.processesRunning(ssh, sudo, password);
+                    present |= processes;
+                    compliant &= KylinSessionOptimization.compliant(state, paths) && !processes;
                 }
                 findings.add(new Finding(item.id(), item.readOnly() ? "READ_ONLY" : !present ? "NOT_APPLICABLE" : compliant ? "COMPLIANT" : "NOT_COMPLIANT", item.name() + "：" + item.impact()));
             }

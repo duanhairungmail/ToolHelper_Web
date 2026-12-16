@@ -21,9 +21,9 @@ class ProcessAdapterTest {
             assertEquals(protocol.equals("SFTP") ? "ssh" : protocol.toLowerCase(Locale.ROOT), command.get(2));
             assertEquals("--opts", command.get(3));
             var options = json.readTree(command.get(4));
-            assertEquals("2001:db8::1", options.path("host").asText());
+            assertEquals("2001:db8::1", options.path("host").asString());
             assertEquals(4433, options.path("port").asInt());
-            assertEquals(username, options.path("username").asText());
+            assertEquals(username, options.path("username").asString());
             assertEquals(protocol.equals("SFTP"), command.contains("--sftp-only"));
             assertFalse(options.has("password"));
         }

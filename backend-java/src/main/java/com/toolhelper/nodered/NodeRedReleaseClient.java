@@ -37,11 +37,11 @@ public class NodeRedReleaseClient {
     }
 
     static NodeRedStore.Release selectLatest(JsonNode metadata) {
-        String version = metadata.path("version").asText("");
+        String version = metadata.path("version").asString("");
         if (!version.matches("(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)")) {
             throw new ApiException(502, "NODERED_VERSION_INVALID", "npm 官方源未返回有效的正式 Node-RED 版本", true);
         }
-        String engines = metadata.path("engines").path("node").asText("");
+        String engines = metadata.path("engines").path("node").asString("");
         java.util.regex.Matcher majors = java.util.regex.Pattern.compile("(?:^|\\|\\|)\\s*(?:>=|>|=|\\^|~)?\\s*(\\d+)\\.").matcher(engines);
         boolean supported = false;
         while (majors.find()) {

@@ -26,11 +26,11 @@ class MqttModbusHttpTest {
             var json=new JsonMapper();
             assertEquals(401,client.send(HttpRequest.newBuilder(URI.create(base+"/api/v1/mqtt-modbus/sessions")).GET().build(),HttpResponse.BodyHandlers.ofString()).statusCode());
             var bootstrap=client.send(HttpRequest.newBuilder(URI.create(base+"/api/v1/session")).header("X-ToolHelper-Client","web").GET().build(),HttpResponse.BodyHandlers.ofString());
-            String token=json.readTree(bootstrap.body()).path("data").path("token").asText();
+            String token=json.readTree(bootstrap.body()).path("data").path("token").asString();
             var caps=send(client,base,token,"/capabilities","GET",null);
             assertEquals(200,caps.statusCode()); assertEquals(8,json.readTree(caps.body()).path("data").path("maxSessions").asInt());
-            assertFalse(json.readTree(caps.body()).path("requestId").asText().isBlank());
-            assertEquals(MeterProfile.ENCODING,json.readTree(caps.body()).path("data").path("meter").path("encodingProfile").asText());
+            assertFalse(json.readTree(caps.body()).path("requestId").asString().isBlank());
+            assertEquals(MeterProfile.ENCODING,json.readTree(caps.body()).path("data").path("meter").path("encodingProfile").asString());
             assertEquals(254,json.readTree(caps.body()).path("data").path("io").path("address").asInt());
             String ioBody=json.writeValueAsString(IoMqttIntegrationTest.request("tcp://127.0.0.1:1","io-http"));
             for(String invalid:List.of(ioBody.replace("\"address\":254","\"address\":1"),ioBody.replace("/down","/wrong"),ioBody.replaceFirst("true","1"),ioBody.replace("firesys-io-legacy-v1","unknown")))
@@ -54,7 +54,7 @@ class MqttModbusHttpTest {
             if(broker!=null) {
                 body=body.replace("tcp://127.0.0.1:1",broker);
                 var opened=send(client,base,token,"/sessions","POST",body); assertEquals(200,opened.statusCode(),opened.body());
-                String id=json.readTree(opened.body()).path("data").path("sessionId").asText();
+                String id=json.readTree(opened.body()).path("data").path("sessionId").asString();
                 var changed=new ProfileRequest(1L,List.of(device("g","d",1,777)));
                 assertEquals(200,send(client,base,token,"/sessions/"+id+"/profile","POST",json.writeValueAsString(changed)).statusCode());
                 assertEquals(409,send(client,base,token,"/sessions/"+id+"/profile","POST",json.writeValueAsString(changed)).statusCode());
@@ -64,9 +64,9 @@ class MqttModbusHttpTest {
                 var meterOpened=send(client,base,token,"/sessions","POST",meterBody.replace("tcp://127.0.0.1:1",broker));
                 assertEquals(200,meterOpened.statusCode(),meterOpened.body());
                 var meterSession=json.readTree(meterOpened.body()).path("data");
-                assertEquals("meter",meterSession.path("kind").asText());
+                assertEquals("meter",meterSession.path("kind").asString());
                 assertEquals(1,meterSession.path("meters").size());
-                String meterId=meterSession.path("sessionId").asText();
+                String meterId=meterSession.path("sessionId").asString();
                 var meterChange=new ProfileRequest(1L,null,List.of(MeterModbusCodecTest.change(MeterModbusCodecTest.meter("meter-http","dc"),"voltage","351.2")));
                 assertEquals(200,send(client,base,token,"/sessions/"+meterId+"/profile","POST",json.writeValueAsString(meterChange)).statusCode());
                 assertEquals(409,send(client,base,token,"/sessions/"+meterId+"/profile","POST",json.writeValueAsString(meterChange)).statusCode());

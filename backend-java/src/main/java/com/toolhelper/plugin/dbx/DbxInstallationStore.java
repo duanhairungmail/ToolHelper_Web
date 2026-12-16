@@ -62,11 +62,11 @@ public class DbxInstallationStore extends ManagedInstallationStore {
         }
         Path app = candidate.resolve("app");
         var metadata = json.read(app.resolve("portable-update.json"), tools.jackson.databind.JsonNode.class);
-        String build = metadata.path("version").asText();
-        if (Files.size(app.resolve("portable.dbx")) != 0 || metadata.path("schema_version").asInt() != 1 || !"x64".equals(metadata.path("arch").asText())
+        String build = metadata.path("version").asString();
+        if (Files.size(app.resolve("portable.dbx")) != 0 || metadata.path("schema_version").asInt() != 1 || !"x64".equals(metadata.path("arch").asString())
                 || !matchesRelease(asset.tag(), build)
-                || !"DBX.exe".equals(metadata.path("executable").asText())
-                || !SecurePaths.sha256(app.resolve("DBX.exe")).equals(metadata.path("executable_sha256").asText())) {
+                || !"DBX.exe".equals(metadata.path("executable").asString())
+                || !SecurePaths.sha256(app.resolve("DBX.exe")).equals(metadata.path("executable_sha256").asString())) {
             throw new ApiException(422, "PLUGIN_LAYOUT_UNSUPPORTED", "DBX 便携标记、包内版本、架构或 EXE 摘要不符");
         }
         Map<String, String> hashes = new LinkedHashMap<>();

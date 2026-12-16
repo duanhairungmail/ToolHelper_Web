@@ -291,7 +291,7 @@ class KylinOpsTest {
         assertTrue(hba.contains("192.168.31.0/24 sha256"));
         String config = new String(files.get(1).bytes(), StandardCharsets.UTF_8); assertTrue(config.contains("listen_addresses = '127.0.0.1'"));
         assertEquals(List.of("/usr/local/bin/clean-logs.sh"), KylinTemplates.logs(params(), false).stream().map(KylinTemplates.File::path).toList());
-        assertThrows(ApiException.class, () -> KylinPolicyCatalog.selected(List.of("audit")));
+        assertFalse(KylinPolicyCatalog.selected(List.of("audit")).getFirst().readOnly());
         assertThrows(ApiException.class, () -> KylinPolicyCatalog.selected(List.of("not-a-policy")));
     }
     @Test void remoteStatusCannotInjectShellAndBackupsCannotEscapeFixedPolicies() throws Exception {

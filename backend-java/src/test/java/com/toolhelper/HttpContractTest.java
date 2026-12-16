@@ -36,7 +36,7 @@ class HttpContractTest {
             var session = client.send(HttpRequest.newBuilder(URI.create(base + "/api/v1/session"))
                     .header("X-ToolHelper-Client", "web").GET().build(), HttpResponse.BodyHandlers.ofString());
             assertEquals(200, session.statusCode(), session.body());
-            String token = json.readTree(session.body()).path("data").path("token").asText();
+            String token = json.readTree(session.body()).path("data").path("token").asString();
             assertFalse(token.isBlank());
             // 阶段12只处理SQL文本；确认异步API、字段限制及无凭据访问保护。
             assertEquals(401, client.send(HttpRequest.newBuilder(URI.create(base + "/api/v1/sql/capabilities"))
@@ -50,7 +50,7 @@ class HttpContractTest {
                     .header("X-ToolHelper-Session", token).header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(sqlBody)).build(), HttpResponse.BodyHandlers.ofString());
             assertEquals(200, sqlFormat.statusCode(), sqlFormat.body());
-            assertTrue(json.readTree(sqlFormat.body()).path("data").path("sql").asText().contains("'a  b'"));
+            assertTrue(json.readTree(sqlFormat.body()).path("data").path("sql").asString().contains("'a  b'"));
             var sqlUnknown = client.send(HttpRequest.newBuilder(URI.create(base + "/api/v1/sql/format"))
                     .header("X-ToolHelper-Session", token).header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(sqlBody.replace("\"indentSize\":4", "\"indentSize\":4,\"unexpected\":true"))).build(), HttpResponse.BodyHandlers.ofString());
@@ -66,7 +66,7 @@ class HttpContractTest {
             assertEquals(10, json.readTree(cronResult.body()).path("data").path("times").size());
             var cronError = client.send(HttpRequest.newBuilder(URI.create(base + "/api/v1/cron/analyze")).header("X-ToolHelper-Session", token).header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(cronBody.replace("0 */5 * * * ?", "0 0 9 1 * MON"))).build(), HttpResponse.BodyHandlers.ofString());
             assertEquals(400, cronError.statusCode(), cronError.body());
-            assertEquals("CRON_DAY_WEEK_CONFLICT", json.readTree(cronError.body()).path("error").path("code").asText());
+            assertEquals("CRON_DAY_WEEK_CONFLICT", json.readTree(cronError.body()).path("error").path("code").asString());
             var cronUnknown = client.send(HttpRequest.newBuilder(URI.create(base + "/api/v1/cron/analyze")).header("X-ToolHelper-Session", token).header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(cronBody.replace("{", "{\"script\":\"bad\","))).build(), HttpResponse.BodyHandlers.ofString());
             assertEquals(400, cronUnknown.statusCode());
             var cronLarge = client.send(HttpRequest.newBuilder(URI.create(base + "/api/v1/cron/analyze")).header("X-ToolHelper-Session", token).header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(" ".repeat(16385))).build(), HttpResponse.BodyHandlers.ofString());
@@ -98,17 +98,17 @@ class HttpContractTest {
                     .POST(HttpRequest.BodyPublishers.ofString("{\"port\":\"COM0\",\"baudRate\":9600,\"protocol\":\"SHEN_HONG\"}"))
                     .build(), HttpResponse.BodyHandlers.ofString());
             assertEquals(400, invalidModbusOpen.statusCode(), invalidModbusOpen.body());
-            assertEquals("INVALID_MODBUS_CONFIG", json.readTree(invalidModbusOpen.body()).path("error").path("code").asText());
+            assertEquals("INVALID_MODBUS_CONFIG", json.readTree(invalidModbusOpen.body()).path("error").path("code").asString());
             var status = client.send(HttpRequest.newBuilder(URI.create(base + "/api/v1/plugins/electerm"))
                     .header("X-ToolHelper-Session", token).GET().build(), HttpResponse.BodyHandlers.ofString());
-            assertEquals("NOT_INSTALLED", json.readTree(status.body()).path("data").path("state").asText(), status.body());
+            assertEquals("NOT_INSTALLED", json.readTree(status.body()).path("data").path("state").asString(), status.body());
             var dbxStatus = client.send(HttpRequest.newBuilder(URI.create(base + "/api/v1/plugins/dbx"))
                     .header("X-ToolHelper-Session", token).GET().build(), HttpResponse.BodyHandlers.ofString());
             assertEquals(200, dbxStatus.statusCode(), dbxStatus.body());
             var dbxData = json.readTree(dbxStatus.body()).path("data");
-            assertEquals("dbx", dbxData.path("pluginId").asText());
-            assertEquals("NOT_INSTALLED", dbxData.path("state").asText());
-            assertTrue(dbxData.path("directory").asText().endsWith("plugins" + java.io.File.separator + "dbx"));
+            assertEquals("dbx", dbxData.path("pluginId").asString());
+            assertEquals("NOT_INSTALLED", dbxData.path("state").asString());
+            assertTrue(dbxData.path("directory").asString().endsWith("plugins" + java.io.File.separator + "dbx"));
             // 阶段4 HTTP 契约不探测真实网络：台账、版本冲突、空IP任务和导出。
             String mac = base + "/api/v1/device-mac";
             assertEquals(401, client.send(HttpRequest.newBuilder(URI.create(mac + "/ledger")).GET().build(), HttpResponse.BodyHandlers.ofString()).statusCode());
@@ -125,15 +125,15 @@ class HttpContractTest {
                     .POST(HttpRequest.BodyPublishers.ofString(saveMac)).build(), HttpResponse.BodyHandlers.ofString()).statusCode());
             var invalidMac = client.send(HttpRequest.newBuilder(URI.create(mac + "/queries")).header("X-ToolHelper-Session", token).header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString("{\"requestKey\":\"" + UUID.randomUUID() + "\",\"items\":[],\"script\":\"bad\"}")).build(), HttpResponse.BodyHandlers.ofString());
-            assertEquals(400, invalidMac.statusCode()); assertEquals("INVALID_REQUEST", json.readTree(invalidMac.body()).path("error").path("code").asText());
+            assertEquals(400, invalidMac.statusCode()); assertEquals("INVALID_REQUEST", json.readTree(invalidMac.body()).path("error").path("code").asString());
             var macQuery = client.send(HttpRequest.newBuilder(URI.create(mac + "/queries")).header("X-ToolHelper-Session", token).header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString("{\"requestKey\":\"" + UUID.randomUUID() + "\",\"items\":[{\"recordId\":\"" + macId + "\",\"ipAddress\":\"\"}]}")).build(), HttpResponse.BodyHandlers.ofString());
             assertEquals(202, macQuery.statusCode());
-            String macTaskId = json.readTree(macQuery.body()).path("data").path("taskId").asText();
+            String macTaskId = json.readTree(macQuery.body()).path("data").path("taskId").asString();
             for (int i = 0; i < 100; i++) {
                 var macTask = client.send(HttpRequest.newBuilder(URI.create(mac + "/queries/" + macTaskId)).header("X-ToolHelper-Session", token).GET().build(), HttpResponse.BodyHandlers.ofString());
                 var data = json.readTree(macTask.body()).path("data");
-                if (data.path("status").asText().equals("COMPLETED")) { assertEquals("SKIPPED", data.path("results").get(0).path("status").asText()); break; }
+                if (data.path("status").asString().equals("COMPLETED")) { assertEquals("SKIPPED", data.path("results").get(0).path("status").asString()); break; }
                 if (i == 99) fail("MAC空IP任务未结束");
                 Thread.sleep(10);
             }
@@ -147,7 +147,7 @@ class HttpContractTest {
             String druid = base + "/api/v1/druid";
             assertEquals(401, client.send(HttpRequest.newBuilder(URI.create(druid + "/capabilities")).GET().build(), HttpResponse.BodyHandlers.ofString()).statusCode());
             var druidCaps = client.send(HttpRequest.newBuilder(URI.create(druid + "/capabilities")).header("X-ToolHelper-Session", token).GET().build(), HttpResponse.BodyHandlers.ofString());
-            assertEquals("DIRECT", json.readTree(druidCaps.body()).path("data").path("networkMode").asText());
+            assertEquals("DIRECT", json.readTree(druidCaps.body()).path("data").path("networkMode").asString());
             var druidActive = client.send(HttpRequest.newBuilder(URI.create(druid + "/scans/active")).header("X-ToolHelper-Session", token).GET().build(), HttpResponse.BodyHandlers.ofString());
             assertTrue(json.readTree(druidActive.body()).path("data").isNull());
             var druidInvalid = client.send(HttpRequest.newBuilder(URI.create(druid + "/scans")).header("X-ToolHelper-Session", token).header("Content-Type", "application/json")
@@ -158,20 +158,20 @@ class HttpContractTest {
             var druidSubmit = client.send(HttpRequest.newBuilder(URI.create(druid + "/scans")).header("X-ToolHelper-Session", token).header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(Map.of("requestKey", UUID.randomUUID().toString(), "targets", List.of(target.origin() + "/app/druid/"))))).build(), HttpResponse.BodyHandlers.ofString());
             assertEquals(202, druidSubmit.statusCode(), druidSubmit.body());
-            String druidId = json.readTree(druidSubmit.body()).path("data").path("taskId").asText();
+            String druidId = json.readTree(druidSubmit.body()).path("data").path("taskId").asString();
             for (int i = 0; i < 100; i++) {
                 var state = client.send(HttpRequest.newBuilder(URI.create(druid + "/scans/" + druidId)).header("X-ToolHelper-Session", token).GET().build(), HttpResponse.BodyHandlers.ofString());
-                if (json.readTree(state.body()).path("data").path("status").asText().equals("COMPLETED")) break;
+                if (json.readTree(state.body()).path("data").path("status").asString().equals("COMPLETED")) break;
                 if (i == 99) fail("Druid HTTP任务没有结束"); Thread.sleep(20);
             }
             var druidResults = client.send(HttpRequest.newBuilder(URI.create(druid + "/scans/" + druidId + "/results")).header("X-ToolHelper-Session", token).GET().build(), HttpResponse.BodyHandlers.ofString());
-            String druidTargetId = json.readTree(druidResults.body()).path("data").path("items").get(0).path("targetId").asText();
-            assertEquals("DATA_EXPOSED", json.readTree(druidResults.body()).path("data").path("items").get(0).path("retest").path("status").asText());
+            String druidTargetId = json.readTree(druidResults.body()).path("data").path("items").get(0).path("targetId").asString();
+            assertEquals("DATA_EXPOSED", json.readTree(druidResults.body()).path("data").path("items").get(0).path("retest").path("status").asString());
             var druidDetail = client.send(HttpRequest.newBuilder(URI.create(druid + "/scans/" + druidId + "/results/" + druidTargetId))
                     .header("X-ToolHelper-Session", token).GET().build(), HttpResponse.BodyHandlers.ofString());
             assertEquals(200, druidDetail.statusCode());
-            assertEquals("DATA_EXPOSED", json.readTree(druidDetail.body()).path("data").path("retest").path("status").asText());
-            assertEquals("PAGE_EXPOSED", json.readTree(druidDetail.body()).path("data").path("evidence").get(0).path("retest").path("status").asText());
+            assertEquals("DATA_EXPOSED", json.readTree(druidDetail.body()).path("data").path("retest").path("status").asString());
+            assertEquals("PAGE_EXPOSED", json.readTree(druidDetail.body()).path("data").path("evidence").get(0).path("retest").path("status").asString());
             for (String format : List.of("xlsx", "docx")) {
                 var exported = client.send(HttpRequest.newBuilder(URI.create(druid + "/export")).header("X-ToolHelper-Session", token).header("Content-Type", "application/json")
                         .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(Map.of("taskId", druidId, "targetIds", List.of(druidTargetId), "columns", List.of("index", "target", "severity"), "format", format, "details", true)))).build(), HttpResponse.BodyHandlers.ofByteArray());
@@ -186,8 +186,8 @@ class HttpContractTest {
             assertEquals(200, kylinCaps.statusCode());
             assertEquals(7, json.readTree(kylinCaps.body()).path("data").path("features").size());
             assertEquals(4, json.readTree(kylinCaps.body()).path("data").path("assets").size());
-            assertEquals("1.0.0.33-0k1.11", json.readTree(kylinCaps.body()).path("data").path("patch").path("version").asText());
-            assertEquals("REPAIR", json.readTree(kylinCaps.body()).path("data").path("features").get(5).path("actions").get(0).asText());
+            assertEquals("1.0.0.33-0k1.11", json.readTree(kylinCaps.body()).path("data").path("patch").path("version").asString());
+            assertEquals("REPAIR", json.readTree(kylinCaps.body()).path("data").path("features").get(5).path("actions").get(0).asString());
             for (String path : List.of("/connections/current", "/tasks/active", "/activation-tasks/current")) {
                 var idle = client.send(HttpRequest.newBuilder(URI.create(kylin + path)).header("X-ToolHelper-Session", token).GET().build(), HttpResponse.BodyHandlers.ofString());
                 assertTrue(json.readTree(idle.body()).path("data").isNull());
@@ -208,7 +208,7 @@ class HttpContractTest {
             var unconfirmed = client.send(HttpRequest.newBuilder(URI.create(kylin + "/executions")).header("X-ToolHelper-Session", token).header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString("{\"planId\":\"none\",\"confirmed\":false}")).build(), HttpResponse.BodyHandlers.ofString());
             assertEquals(400, unconfirmed.statusCode());
-            assertEquals("KYLIN_CONFIRMATION_REQUIRED", json.readTree(unconfirmed.body()).path("error").path("code").asText());
+            assertEquals("KYLIN_CONFIRMATION_REQUIRED", json.readTree(unconfirmed.body()).path("error").path("code").asString());
             // 阶段3也必须经过真实HTTP、本机会话和现有JSON严格反序列化。
             String validation = base + "/api/v1/api-validation";
             assertEquals(401, client.send(HttpRequest.newBuilder(URI.create(validation + "/session")).GET().build(), HttpResponse.BodyHandlers.ofString()).statusCode());
@@ -226,16 +226,16 @@ class HttpContractTest {
                     .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(target.login()))).build(), HttpResponse.BodyHandlers.ofString());
             assertEquals(200, login.statusCode(), login.body());
             var loginData = json.readTree(login.body()).path("data");
-            String connection = loginData.path("connectionId").asText();
+            String connection = loginData.path("connectionId").asString();
             assertTrue(loginData.path("connected").asBoolean()); assertFalse(login.body().contains("fixture-token"));
             var submitted = client.send(HttpRequest.newBuilder(URI.create(validation + "/device-ids")).header("X-ToolHelper-Session", token)
                     .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString("{\"connectionId\":\"" + connection + "\"}")).build(), HttpResponse.BodyHandlers.ofString());
             assertEquals(202, submitted.statusCode());
-            String taskId = json.readTree(submitted.body()).path("data").path("taskId").asText();
+            String taskId = json.readTree(submitted.body()).path("data").path("taskId").asString();
             String terminal = "";
             for (int attempt = 0; attempt < 100; attempt++) {
                 var task = client.send(HttpRequest.newBuilder(URI.create(validation + "/tasks/" + taskId)).header("X-ToolHelper-Session", token).GET().build(), HttpResponse.BodyHandlers.ofString());
-                terminal = json.readTree(task.body()).path("data").path("status").asText();
+                terminal = json.readTree(task.body()).path("data").path("status").asString();
                 if (Set.of("SUCCEEDED", "FAILED", "CANCELLED").contains(terminal)) break;
                 Thread.sleep(20);
             }
@@ -258,7 +258,7 @@ class HttpContractTest {
                         .header("X-ToolHelper-Session", token).header("Idempotency-Key", "dbx-contract-key")
                         .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(body)).build(), HttpResponse.BodyHandlers.ofString());
                 assertEquals(400, invalid.statusCode(), invalid.body());
-                assertEquals("INVALID_REQUEST", json.readTree(invalid.body()).path("error").path("code").asText());
+                assertEquals("INVALID_REQUEST", json.readTree(invalid.body()).path("error").path("code").asString());
             }
             for (String body : List.of(
                     "{\"protocol\":\"SSH\",\"host\":\"127.0.0.1\",\"port\":22,\"username\":\"u\",\"command\":\"calc\"}",
@@ -267,7 +267,7 @@ class HttpContractTest {
                         .header("X-ToolHelper-Session", token).header("Idempotency-Key", "http-contract-key")
                         .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(body)).build(), HttpResponse.BodyHandlers.ofString());
                 assertEquals(400, invalid.statusCode(), invalid.body());
-                assertEquals("INVALID_REQUEST", json.readTree(invalid.body()).path("error").path("code").asText());
+                assertEquals("INVALID_REQUEST", json.readTree(invalid.body()).path("error").path("code").asString());
             }
             var missing = client.send(HttpRequest.newBuilder(URI.create(base + "/api/v1/unknown"))
                     .header("X-ToolHelper-Session", token).GET().build(), HttpResponse.BodyHandlers.ofString());

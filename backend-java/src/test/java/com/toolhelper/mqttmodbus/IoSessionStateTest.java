@@ -7,6 +7,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiConsumer;
 import org.eclipse.paho.client.mqttv3.MqttException;
 import org.junit.jupiter.api.Test;
+import org.mockito.MockedConstruction;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static com.toolhelper.mqttmodbus.IoModbusCodecTest.*;
@@ -14,9 +15,17 @@ import static com.toolhelper.mqttmodbus.IoModbusCodecTest.*;
 /** 只替换网络边界，真实执行会话队列、版本比较和取消路径。 */
 class IoSessionStateTest {
     private static final String BROKER="tcp://127.0.0.1:21883";
+
+    private static BiConsumer<byte[],Boolean> receiveCallback(MockedConstruction.Context context) {
+        // Mockito 以 List<?> 返回构造参数，MqttClientAdapter 的第二个参数是接收回调。
+        @SuppressWarnings("unchecked")
+        var callback = (BiConsumer<byte[],Boolean>) context.arguments().get(1);
+        return callback;
+    }
+
     @Test void queuedControlPrecedesStaleApplyAndDuplicateSetIsIdempotent() throws Exception {
         var receiver=new AtomicReference<BiConsumer<byte[],Boolean>>();
-        try(var network=mockConstruction(MqttClientAdapter.class,(mock,context)->receiver.set((BiConsumer<byte[],Boolean>)context.arguments().get(1)))) {
+        try(var network=mockConstruction(MqttClientAdapter.class,(mock,context)->receiver.set(receiveCallback(context)))) {
             var service=new MqttModbusService();
             try {
                 var s=service.open(IoMqttIntegrationTest.request(BROKER,"io"));
@@ -33,7 +42,7 @@ class IoSessionStateTest {
     @Test void publishFailureKeepsCommittedOutputAndRejectsFurtherApply() throws Exception {
         var receiver=new AtomicReference<BiConsumer<byte[],Boolean>>();
         try(var network=mockConstruction(MqttClientAdapter.class,(mock,context)->{
-            receiver.set((BiConsumer<byte[],Boolean>)context.arguments().get(1));
+            receiver.set(receiveCallback(context));
             doThrow(new MqttException(MqttException.REASON_CODE_CONNECTION_LOST)).when(mock).publish(any(),any());
         })) {
             var service=new MqttModbusService();
@@ -49,7 +58,7 @@ class IoSessionStateTest {
     @Test void fullQueueRejectsApplyAndStopCancelsWaitingApply() throws Exception {
         var receiver=new AtomicReference<BiConsumer<byte[],Boolean>>(); var entered=new CountDownLatch(1); var release=new CountDownLatch(1);
         try(var network=mockConstruction(MqttClientAdapter.class,(mock,context)->{
-            receiver.set((BiConsumer<byte[],Boolean>)context.arguments().get(1));
+            receiver.set(receiveCallback(context));
             doAnswer(call->{ entered.countDown(); release.await(); return null; }).when(mock).publish(any(),any());
         })) {
             var service=new MqttModbusService();
@@ -64,7 +73,7 @@ class IoSessionStateTest {
         }
         var waitingReceiver=new AtomicReference<BiConsumer<byte[],Boolean>>(); var blocked=new CountDownLatch(1); var unblock=new CountDownLatch(1);
         try(var network=mockConstruction(MqttClientAdapter.class,(mock,context)->{
-            waitingReceiver.set((BiConsumer<byte[],Boolean>)context.arguments().get(1));
+            waitingReceiver.set(receiveCallback(context));
             doAnswer(call->{ blocked.countDown(); unblock.await(); return null; }).when(mock).publish(any(),any());
         }); var executor=Executors.newSingleThreadExecutor()) {
             var service=new MqttModbusService();

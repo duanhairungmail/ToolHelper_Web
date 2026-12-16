@@ -127,7 +127,7 @@ class RemotePluginServiceTest {
         assertEquals("user-data", Files.readString(Path.of((String) uninstall.result().get("preservedDirectory")).resolve("db")));
     }
     @Test void blocksBusyAndRejectsStaleRevision() throws Exception {
-        InstallManifest old = installOld();
+        installOld();
         assertEquals("INSTALL_REVISION_CONFLICT", assertThrows(ApiException.class, () -> service.mutate("UPDATE",
                 new MutationRequest("selection", "stale", true), "stale-revision-key")).code());
         TaskRecord claimed = tasks.claim("UPDATE", "claimed-task-key", "fingerprint");

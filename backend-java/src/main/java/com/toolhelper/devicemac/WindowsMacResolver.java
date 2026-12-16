@@ -61,16 +61,16 @@ public class WindowsMacResolver implements MacResolver {
     }
     public static Outcome parse(String ip, JsonNode data) {
         if (data == null || !data.isObject()) return failure("COMMAND_FAILED");
-        String code = data.path("code").asText();
+        String code = data.path("code").asString();
         if (!code.equals("OK")) return failure(code);
-        if (!ip.equals(data.path("ipAddress").asText()) || data.path("interfaceIndex").asInt() <= 0) return failure("COMMAND_FAILED");
+        if (!ip.equals(data.path("ipAddress").asString()) || data.path("interfaceIndex").asInt() <= 0) return failure("COMMAND_FAILED");
         try {
-            if (MacValues.broadcast(ip, data.path("prefix").asText())) return failure("INVALID_IPV4");
-            String state = data.path("neighborState").asText();
+            if (MacValues.broadcast(ip, data.path("prefix").asString())) return failure("INVALID_IPV4");
+            String state = data.path("neighborState").asString();
             if (!Set.of("Reachable", "Stale", "Delay", "Probe", "Permanent").contains(state)) return failure("NO_NEIGHBOR");
             String status = state.equals("Reachable") ? "MAPPING_FOUND" : "CACHED_MAPPING";
             return new Outcome(status, status.equals("MAPPING_FOUND") ? "已读取邻居映射，不代表设备身份验证" : "缓存/静态映射，不能证明设备本次在线",
-                    new Observation(ip, MacValues.mac(data.path("macAddress").asText()), status, "WINDOWS_NEIGHBOR", state, data.path("interfaceIndex").asInt(), Instant.now()));
+                    new Observation(ip, MacValues.mac(data.path("macAddress").asString()), status, "WINDOWS_NEIGHBOR", state, data.path("interfaceIndex").asInt(), Instant.now()));
         } catch (RuntimeException error) { return failure("NO_NEIGHBOR"); }
     }
     public static Outcome failure(String code) {

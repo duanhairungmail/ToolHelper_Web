@@ -105,7 +105,7 @@ public class ModbusService {
     public synchronized void heartbeat(String id) { Active current = require(id); serial.heartbeatModbus(id); current.leaseUntil = Instant.now().plusSeconds(60); }
 
     public synchronized Events events(String id, long after) {
-        Active current = require(id);
+        require(id);
         if (after < 0) throw new ApiException(400, "INVALID_EVENT_CURSOR", "事件游标不能为负数");
         long first = events.isEmpty() ? cursor + 1 : events.getFirst().cursor();
         return new Events(id, cursor, after < first - 1, events.stream().filter(e -> e.cursor() > after).toList(), snapshot());

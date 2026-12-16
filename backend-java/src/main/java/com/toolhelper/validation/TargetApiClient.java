@@ -64,7 +64,7 @@ public class TargetApiClient implements AutoCloseable {
         if (!token.isString()) token = reply.body().path("token");
         if (!token.isString() && reply.body().path("data").isString()) token = reply.body().path("data");
         if (!token.isString()) throw new ApiException(422, "TARGET_TOKEN_MISSING", "目标响应未包含有效 Token");
-        String acquired = token.asText();
+        String acquired = token.asString();
         if (acquired.isEmpty() || acquired.length() > 8192 || acquired.chars().anyMatch(c -> c < 33 || c > 126)) {
             throw new ApiException(422, "TARGET_TOKEN_INVALID", "目标响应包含不可用的 Token 格式");
         }
@@ -117,7 +117,7 @@ public class TargetApiClient implements AutoCloseable {
             JsonNode node = parent.path(key);
             if (!node.isMissingNode() && !node.isNull()) {
                 try {
-                    long number = Long.parseLong(node.asText());
+                    long number = Long.parseLong(node.asString());
                     if (number < 0 || total != null && total != number) throw new NumberFormatException();
                     total = number;
                 }
@@ -129,24 +129,24 @@ public class TargetApiClient implements AutoCloseable {
     public static String value(JsonNode row, String... keys) {
         for (String key : keys) {
             JsonNode node = row.path(key);
-            if ((node.isString() || node.isNumber()) && !node.asText().isBlank()) return node.asText();
+            if ((node.isString() || node.isNumber()) && !node.asString().isBlank()) return node.asString();
         }
         return "";
     }
     public static boolean businessFailure(JsonNode body) {
         if (body.path("success").isBoolean() && !body.path("success").asBoolean()) return true;
         JsonNode code = body.path("code");
-        return !code.isMissingNode() && !code.isNull() && !Set.of("0", "200").contains(code.asText());
+        return !code.isMissingNode() && !code.isNull() && !Set.of("0", "200").contains(code.asString());
     }
     public static boolean businessSuccess(JsonNode body) {
-        return Set.of("0", "200").contains(body.path("code").asText())
+        return Set.of("0", "200").contains(body.path("code").asString())
                 || body.path("success").isBoolean() && body.path("success").asBoolean();
     }
     public static boolean authCode(JsonNode body) {
-        if (Set.of("401", "403").contains(body.path("code").asText())) return true;
+        if (Set.of("401", "403").contains(body.path("code").asString())) return true;
         // 已授权目标的实际旧协议：402 + 此消息表示未登录；普通 Payment Required 不据此清除登录。
-        return body.path("code").asText().equals("402") && body.path("success").isBoolean()
-                && !body.path("success").asBoolean() && body.path("msg").asText().equals("请登录系统再操作！");
+        return body.path("code").asString().equals("402") && body.path("success").isBoolean()
+                && !body.path("success").asBoolean() && body.path("msg").asString().equals("请登录系统再操作！");
     }
     public static String encrypt(String value) {
         try {

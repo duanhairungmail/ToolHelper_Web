@@ -44,7 +44,7 @@ public final class DruidResponseAnalyzer {
             List<String> fields = rule.fields().stream().filter(key -> samples.stream().anyMatch(row -> row.has(key))).toList();
             boolean signature = fields.size() >= 2;
             if (!signature && !(empty && fingerprint)) return unknown(rule, reply);
-            boolean sensitive = signature && rule.sensitive().stream().anyMatch(key -> samples.stream().anyMatch(row -> row.has(key) && !row.path(key).isNull() && !row.path(key).asText().isBlank()));
+            boolean sensitive = signature && rule.sensitive().stream().anyMatch(key -> samples.stream().anyMatch(row -> row.has(key) && !row.path(key).isNull() && !row.path(key).asString().isBlank()));
             return evidence(rule, reply, "ANONYMOUS_JSON", sensitive ? "HIGH" : "MEDIUM", signature || fingerprint,
                     true, empty, samples.size(), fields, empty ? "匿名可访问；本轮未观察到记录，不代表端点受保护"
                     : sensitive ? "匿名样本包含敏感字段类别，原值未保存；样本数不是总泄露量" : "匿名取得已适配监控结构；不据此推断存在数据库密码");
@@ -60,7 +60,7 @@ public final class DruidResponseAnalyzer {
             JsonNode body = json.readTree(text);
             return body != null && body.isObject() && body.path("code").isIntegralNumber()
                     && body.path("code").asInt() == 402 && body.path("success").isBoolean()
-                    && !body.path("success").asBoolean() && body.path("msg").asText().equals("请登录系统再操作！");
+                    && !body.path("success").asBoolean() && body.path("msg").asString().equals("请登录系统再操作！");
         } catch (RuntimeException invalid) { return false; }
     }
     private static Evidence evidence(DruidRuleCatalog.Rule rule, DruidHttpClient.Reply reply, String status, String severity,

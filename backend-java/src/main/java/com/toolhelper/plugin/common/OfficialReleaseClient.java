@@ -2,7 +2,6 @@ package com.toolhelper.plugin.common;
 
 import com.toolhelper.config.ToolHelperProperties;
 import com.toolhelper.support.ApiException;
-import com.toolhelper.support.SecurePaths;
 import jakarta.annotation.PreDestroy;
 import java.io.*;
 import java.net.URI;
@@ -73,25 +72,25 @@ public class OfficialReleaseClient implements AutoCloseable {
         if (release.path("draft").asBoolean() || release.path("prerelease").asBoolean()) {
             throw new ApiException(422, "RELEASE_UNSUPPORTED", "仅支持正式发行版");
         }
-        String tag = release.path("tag_name").asText("");
+        String tag = release.path("tag_name").asString("");
         String version = version(tag);
         // 精确匹配版本与包名；既不选择安装器，也不在多个候选之间任意挑选。
         List<JsonNode> matches = new ArrayList<>();
         for (JsonNode asset : release.path("assets")) {
-            String name = asset.path("name").asText("");
+            String name = asset.path("name").asString("");
             if (assetName.test(version + ":" + name)) matches.add(asset);
         }
         if (matches.size() != 1) throw new ApiException(422,
                 matches.isEmpty() ? "ASSET_NOT_FOUND" : "ASSET_AMBIGUOUS", "未找到唯一的 Windows x64 portable 资产");
         JsonNode asset = matches.getFirst();
         // 下载完成后要与官方 SHA-256 对比；缺少摘要时直接拒绝，不跳过校验。
-        String digest = asset.path("digest").asText("");
+        String digest = asset.path("digest").asString("");
         if (!digest.matches("sha256:[0-9a-fA-F]{64}")) {
             throw new ApiException(422, "CHECKSUM_UNAVAILABLE", "官方资产未提供可用 SHA-256，已停止安装");
         }
         long size = asset.path("size").asLong();
         if (size <= 0 || size > properties.maxDownloadBytes()) throw new ApiException(422, "ASSET_TOO_LARGE", "资产大小超出下载配额");
-        String url = asset.path("browser_download_url").asText("");
+        String url = asset.path("browser_download_url").asString("");
         URI uri = URI.create(url);
         OfficialDownloadClient.validateUrl(uri);
         // 初始资产地址必须属于对应插件的官方仓库；后续跳转由下载客户端检查域名。
@@ -99,7 +98,7 @@ public class OfficialReleaseClient implements AutoCloseable {
             throw new ApiException(422, "ASSET_URL_UNTRUSTED", "资产下载来源不符合官方仓库限制");
         }
         return new Asset(release.path("id").asLong(), tag, asset.path("id").asLong(),
-                asset.path("name").asText(), size, digest.substring(7).toLowerCase(Locale.ROOT), url);
+                asset.path("name").asString(), size, digest.substring(7).toLowerCase(Locale.ROOT), url);
     }
 
 

@@ -35,8 +35,8 @@ class OfficialDbxArchiveAcceptanceTest {
         assertEquals(fixture.sha(), SecurePaths.sha256(archive));
         String name = archive.getFileName().toString();
         var props = new ToolHelperProperties(root.toString(), List.of(), 512L << 20, 2L << 30, 1L << 30, 30000, 24, 2L << 30, 7, 1000);
-        try (var data = new LocalDataRoot(props)) {
-            var store = new DbxInstallationStore(props, new JsonFiles(new JsonMapper()), data);
+        try (var data = new LocalDataRoot(props);
+             var store = new DbxInstallationStore(props, new JsonFiles(new JsonMapper()), data)) {
             var files = new ArchiveExtractor(props).extract(archive, name, store.current().resolve("app"));
             var manifest = store.makeCandidate(store.current(), new Asset(1, fixture.tag(), 2, name, fixture.size(), fixture.sha(),
                     "https://github.com/t8y2/dbx/releases/download/" + fixture.tag() + "/" + name), files);

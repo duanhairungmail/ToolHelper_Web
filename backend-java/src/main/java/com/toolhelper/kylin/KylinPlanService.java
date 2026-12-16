@@ -37,6 +37,11 @@ public final class KylinPlanService {
         var before = KylinProbe.state(ssh, paths, units, sudo, request.sudoPassword(), () -> false);
         if (restore != null && !before.equals(restorePoint.expected()))
             throw new ApiException(409, "KYLIN_RESTORE_CONFLICT", "目标已在原变更后发生其他变化，未生成覆盖恢复计划");
+        if (selected.stream().anyMatch(opt -> opt.id().equals("session"))) {
+            KylinSessionOptimization.validate(before, paths);
+            var tools = ssh.run("command -v pgrep >/dev/null && command -v pkill >/dev/null", sudo, request.sudoPassword(), 30, () -> false);
+            if (tools.exitCode() != 0) throw new ApiException(409, "KYLIN_PROBE_TOOL_MISSING", "会话优化需要目标提供pgrep和pkill，未应用策略");
+        }
         List<KylinTemplates.File> files = List.of();
         var impacts = new ArrayList<String>(); var actions = new ArrayList<String>();
         impacts.add("仅作用于此主机；执行后断线或超时需核对远程状态，不自动重放。");
@@ -106,7 +111,7 @@ public final class KylinPlanService {
             }
             case "optimization" -> {
                 for (var opt : selected) { impacts.add(opt.name() + "：" + opt.impact()); }
-                actions.add("只停用并mask已存在选中服务，或移除选中文件执行位；不杀进程");
+                actions.add("停用并mask已存在选中服务，或移除选中程序执行位；会话项另禁用XDG/DBus入口并结束固定残留进程");
             }
             default -> throw new ApiException(400, "READ_ONLY_POLICY", "当前功能只读");
         }

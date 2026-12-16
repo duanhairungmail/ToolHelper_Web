@@ -93,6 +93,5 @@ public final class SerialCodec {
     private static byte[] littleEndian(int value) { return new byte[]{(byte) value, (byte) (value >>> 8)}; }
     private static byte[] littleEndian32(long value) { return new byte[]{(byte) value, (byte) (value >>> 8), (byte) (value >>> 16), (byte) (value >>> 24)}; }
     private static byte[] bigEndian(int value) { return new byte[]{(byte) (value >>> 8), (byte) value}; }
-    private static byte[] bigEndian(long value) { return new byte[]{(byte) (value >>> 24), (byte) (value >>> 16), (byte) (value >>> 8), (byte) value}; }
     private static ApiException invalid(String message) { return new ApiException(400, "INVALID_SERIAL_DATA", message); }
 }

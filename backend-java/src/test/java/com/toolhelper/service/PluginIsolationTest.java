@@ -27,9 +27,9 @@ class PluginIsolationTest {
     @Test void twoStoresShareOneRootLockAndGlobalTaskButKeepPluginOwnership() throws Exception {
         var props = ToolHelperProperties.forTests(root);
         var json = new JsonFiles(mapper);
-        try (var data = new LocalDataRoot(props)) {
-            var remote = new InstallationStore(props, json, data);
-            var dbx = new DbxInstallationStore(props, json, data);
+        try (var data = new LocalDataRoot(props);
+             var remote = new InstallationStore(props, json, data);
+             var dbx = new DbxInstallationStore(props, json, data)) {
             assertNotEquals(remote.pluginRoot(), dbx.pluginRoot());
             assertThrows(IOException.class, () -> new LocalDataRoot(props));
             var tasks = new TaskCoordinator(data, json, props);
@@ -89,9 +89,9 @@ class PluginIsolationTest {
                 return mapper.writeValueAsBytes(Map.of("id", 1, "tag_name", "v" + version, "assets", List.of(Map.of("id", 2, "name", name,
                         "size", 100, "digest", "sha256:" + "a".repeat(64), "browser_download_url", "https://github.com/" + repo + "/releases/download/v" + version + "/" + name))));
             }
-        }) {
-            var remote = new ReleaseClient(props, mapper, downloads);
-            var dbx = new DbxReleaseClient(props, mapper, downloads);
+        };
+             var remote = new ReleaseClient(props, mapper, downloads);
+             var dbx = new DbxReleaseClient(props, mapper, downloads)) {
             var a = remote.latest(); var b = dbx.latest();
             remote.latest(); dbx.latest(); assertEquals(2, requests.size());
             assertEquals("RELEASE_SELECTION_EXPIRED", assertThrows(ApiException.class, () -> remote.selected(b.id())).code());
@@ -107,9 +107,9 @@ class PluginIsolationTest {
         when(response.headers()).thenReturn(HttpHeaders.of(Map.of("Retry-After", List.of("60")), (a,b) -> true));
         when(response.body()).thenReturn(new ByteArrayInputStream(new byte[0]));
         when(http.send(any(HttpRequest.class), org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<InputStream>>any())).thenReturn(response);
-        try (var downloads = new OfficialDownloadClient(props, http, Clock.systemUTC())) {
-            var remote = new ReleaseClient(props, mapper, downloads);
-            var dbx = new DbxReleaseClient(props, mapper, downloads);
+        try (var downloads = new OfficialDownloadClient(props, http, Clock.systemUTC());
+             var remote = new ReleaseClient(props, mapper, downloads);
+             var dbx = new DbxReleaseClient(props, mapper, downloads)) {
             assertEquals("GITHUB_RATE_LIMITED", assertThrows(ApiException.class, remote::latest).code());
             assertEquals("GITHUB_RATE_LIMITED", assertThrows(ApiException.class, dbx::latest).code());
             verify(http, times(1)).send(any(HttpRequest.class), org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<InputStream>>any());
