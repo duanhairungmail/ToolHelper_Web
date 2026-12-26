@@ -2,6 +2,7 @@ package com.toolhelper.service;
 
 import com.toolhelper.config.ToolHelperProperties;
 import com.toolhelper.kylin.*;
+import com.toolhelper.software.StationProbe;
 import com.toolhelper.support.ApiException;
 import jakarta.annotation.PreDestroy;
 import java.io.IOException;
@@ -92,6 +93,26 @@ public class KylinOpsService implements AutoCloseable {
         if (touch) touched = Instant.now(); return current;
     }
     private boolean sudo() { return !connection.system().get("uid").equals("0"); }
+    public synchronized StationProbe.Report inspectStation(String id) {
+        idle();
+        return StationProbe.read(require(id), ssh);
+    }
+    /** 占用同一把任务锁，但不在长时间传输和远程命令期间持有 Java 监视器。 */
+    public void withStation(String id, java.util.function.BiConsumer<Connection,KylinSshClient> operation) {
+        Connection current;
+        KylinSshClient client;
+        synchronized (this) {
+            idle();
+            current=require(id);
+            client=ssh;
+            busy=true;
+            plans.clear();
+        }
+        try { operation.accept(current,client); }
+        finally {
+            synchronized (this) { busy=false; touched=Instant.now(); }
+        }
+    }
     public synchronized Scan scan(ScanRequest request) {
         idle(); require(request.connectionId()); KylinPolicyCatalog.feature(request.feature());
         return KylinProbe.scan(ssh, request.feature(), sudo(), request.sudoPassword());

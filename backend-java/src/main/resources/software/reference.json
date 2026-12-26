@@ -1,0 +1,11 @@
+{
+    "revision": 1,
+    "entries": [
+        {
+            "version": "YDY-2025060001",
+            "sha256": "dfbeff41a967783af315b7d5bf4b932dc9fe66b17773441fd9f9d0da76e92b0a",
+            "install": "c4bcb5c921b65bd4cdf61bc3b2d7fbd9402d870269302961932c7d3ef9b099aa",
+            "uninstall": "c4a67bcf7355c504508a7bc636b9f5a535eface90cdad4578c16e0cee549ddb8"
+        }
+    ]
+}

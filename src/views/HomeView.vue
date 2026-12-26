@@ -1,10 +1,11 @@
 <script setup>
 import { onMounted, onUnmounted, ref } from 'vue'
-import { catalog, useNavigation } from '@/stores/navigation'
+import { catalog, groups, useNavigation } from '@/stores/navigation'
 import Icon from '@/components/WorkbenchIcon.vue'
 import ToolArt from '@/components/ToolArt.vue'
 import ToolDialog from '@/components/ToolDialog.vue'
 
+const softwareTools = groups.find(group => group.name === '软件安装与卸载').items
 const navigation = useNavigation()
 const mode = ref('')
 const grid = ref(false)
@@ -51,6 +52,14 @@ onUnmounted(() => window.clearInterval(timer))
             <span><b>{{ tool.name }}</b><small>{{ tool.caption }}</small></span>
           </RouterLink>
           <button v-if="!navigation.favorites.length" class="card add" @click="mode = 'edit'"><Icon name="plus" />添加常用工具</button>
+        </div>
+      </section>
+      <section>
+        <div class="section-head"><h2><Icon name="package" :size="21" />软件安装与卸载</h2></div>
+        <div class="software-links">
+          <RouterLink v-for="tool in softwareTools" :key="tool.id" class="card" :to="{ name: tool.id }">
+            <span :class="['tile', tool.color]"><Icon :name="tool.icon" /></span>{{ tool.name }}
+          </RouterLink>
         </div>
       </section>
       <section>
@@ -105,6 +114,9 @@ h2 svg { color:var(--accent) }
 .card:hover,.grid .recent:hover { border-color:#85cdc4; box-shadow:0 4px 14px #117d7012 }
 .card b { font-size:15px; font-weight:600 }
 .card small { display:block; margin-top:4px }
+.software-links { display:grid; grid-template-columns:repeat(auto-fit,minmax(132px,1fr)); gap:10px }
+.software-links .card { min-height:58px; padding:10px; gap:9px; font-size:14px; font-weight:600 }
+.software-links .tile { width:32px; border-radius:9px }
 .card.add { border-style:dashed; justify-content:center; color:var(--accent) }
 .tile { display:inline-grid; place-items:center; flex:none; width:46px; aspect-ratio:1; border-radius:12px; background:var(--pale); color:var(--ink) }
 .green { --pale:#def7ee; --ink:#048671 }

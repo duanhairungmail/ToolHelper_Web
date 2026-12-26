@@ -1,5 +1,6 @@
 <script setup>
 import { computed, defineAsyncComponent, ref } from 'vue'
+import { softwareTools } from '@/config/tools'
 import BasePanel from './BasePanel.vue'
 import LogDrawer from './LogDrawer.vue'
 import ApiValidationTool from './ApiValidationTool.vue'
@@ -19,11 +20,13 @@ import { useAppStore } from '@/stores/app'
 
 const RemoteTool = defineAsyncComponent(() => import('./RemoteTool.vue'))
 const DatabaseTool = defineAsyncComponent(() => import('./DatabaseTool.vue'))
+const SoftwareTool = defineAsyncComponent(() => import('./software/SoftwareTool.vue'))
 const props = defineProps({ toolId: { type: String, required: true } })
 const store = useAppStore()
 const { expanded, lines, append, clear } = useLogDrawer(['[10:24:18] 页面已就绪'])
 const rawExpanded = ref(false)
 
+const softwareTool = computed(() => softwareTools.find(item => item.id === props.toolId))
 const hasLog = computed(() => props.toolId === 'api')
 
 function runAction(message) {
@@ -41,6 +44,7 @@ function runAction(message) {
     <DeviceMacTool v-else-if="toolId === 'mac'" />
     <DruidScanTool v-else-if="toolId === 'druid'" />
     <KylinOpsTool v-else-if="toolId === 'kylin'" />
+    <SoftwareTool v-else-if="softwareTool" :tool="softwareTool" />
 
     <SerialTool v-else-if="toolId === 'serial'" />
 

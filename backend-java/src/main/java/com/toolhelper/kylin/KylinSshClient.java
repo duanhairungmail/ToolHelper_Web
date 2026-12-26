@@ -104,9 +104,15 @@ public final class KylinSshClient implements AutoCloseable {
     public boolean connected() { return session.isOpen() && session.isAuthenticated(); }
     /** 专用于激活的固定PTY命令；不接受前端命令文本，sudo密码按明确提示发送。 */
     public Interactive activationChannel(boolean sudo) {
-        if (!connected()) throw new ApiException(409, "SSH_DISCONNECTED", "SSH已断开，请重新连接");
         String program = "export LC_ALL=C.UTF-8 LANG=C.UTF-8 TERM=xterm QRCODE_TYPE=XPM; exec kylin-system-verify";
         String command = "stty -echo; exec " + (sudo ? "sudo -k -S -p '[TOOLHELPER_SUDO]' -- " : "") + "/bin/bash -c " + quote(program);
+        return interactive(command);
+    }
+    public Interactive rootPasswordChannel() {
+        return interactive("export LC_ALL=C; stty -echo || exit 1; exec /usr/bin/sudo -k -S -p '[TOOLHELPER_SUDO]' -- /usr/bin/passwd root");
+    }
+    private Interactive interactive(String command) {
+        if (!connected()) throw new ApiException(409, "SSH_DISCONNECTED", "SSH已断开，请重新连接");
         org.apache.sshd.client.channel.ChannelExec channel = null;
         var output = new InteractiveOutput();
         try {
@@ -118,7 +124,7 @@ public final class KylinSshClient implements AutoCloseable {
         } catch (IOException | RuntimeException failure) {
             if (channel != null) channel.close(true).awaitUninterruptibly(5000);
             output.clear();
-            throw new ApiException(502, "SSH_IO_ERROR", "无法建立激活交互通道");
+            throw new ApiException(502, "SSH_IO_ERROR", "无法建立 SSH 交互通道");
         }
     }
     private static final class InteractiveOutput extends ByteArrayOutputStream {
@@ -130,7 +136,7 @@ public final class KylinSshClient implements AutoCloseable {
         }
         @Override public synchronized void write(int value) { if (count >= OUTPUT_LIMIT) overflow = true; else super.write(value); }
         synchronized String content() {
-            if (overflow) throw new ApiException(502, "SSH_OUTPUT_LIMIT", "激活输出超过限制，需核对远程状态");
+            if (overflow) throw new ApiException(502, "SSH_OUTPUT_LIMIT", "交互输出超过限制，需核对远程状态");
             return toString(StandardCharsets.UTF_8);
         }
         synchronized void clear() { Arrays.fill(buf, (byte) 0); reset(); }
@@ -145,7 +151,7 @@ public final class KylinSshClient implements AutoCloseable {
         public void send(String value) {
             byte[] bytes = (value + "\n").getBytes(StandardCharsets.UTF_8);
             try { channel.getInvertedIn().write(bytes); channel.getInvertedIn().flush(); }
-            catch (IOException failure) { throw new ApiException(502, "SSH_IO_ERROR", "激活通道异常，请重新检测目标状态"); }
+            catch (IOException failure) { throw new ApiException(502, "SSH_IO_ERROR", "SSH 交互通道异常，请重新检测目标状态"); }
             finally { Arrays.fill(bytes, (byte) 0); }
         }
         public void pause() { channel.waitFor(EnumSet.of(ClientChannelEvent.CLOSED), 100); }
@@ -153,13 +159,16 @@ public final class KylinSshClient implements AutoCloseable {
     }
     public static String quote(String value) { return "'" + value.replace("'", "'\\''") + "'"; }
     public Reply run(String script, boolean root, String sudoPassword, int seconds, BooleanSupplier cancelled) {
+        return runWithInput(script,root,root ? sudoPassword : null,seconds,cancelled);
+    }
+    public Reply runWithInput(String script, boolean root, String sudoPassword, int seconds, BooleanSupplier cancelled) {
         if (cancelled.getAsBoolean()) throw new ApiException(409, "CANCELLED", "命令派发前已取消");
         if (sudoPassword != null && (sudoPassword.length() > 2048 || sudoPassword.codePoints().anyMatch(Character::isISOControl)))
             throw new ApiException(400, "INVALID_SUDO_PASSWORD", "sudo密码格式不正确");
         if (!connected()) throw new ApiException(409, "SSH_DISCONNECTED", "SSH已断开，请重新连接");
         // 固定sudo诊断语言便于按白名单分类；不改目标机环境配置，也不复用sudo缓存。
         String command = (root ? "LC_ALL=C sudo -k -S -p '' -- /bin/bash -c " : "/bin/bash -c ") + quote(script);
-        byte[] input = ((root ? Objects.requireNonNullElse(sudoPassword, "") : "") + "\n").getBytes(StandardCharsets.UTF_8);
+        byte[] input = (Objects.requireNonNullElse(sudoPassword, "") + "\n").getBytes(StandardCharsets.UTF_8);
         var stdout = new BoundedOutput(); var stderr = new BoundedOutput(); outputOverflow = false;
         try (var channel = session.createExecChannel(command)) {
             channel.setIn(new ByteArrayInputStream(input)); channel.setOut(stdout); channel.setErr(stderr);
@@ -191,6 +200,27 @@ public final class KylinSshClient implements AutoCloseable {
             throw new ApiException(403, "KYLIN_SUDO_FORBIDDEN", "当前SSH用户未获准通过sudo执行所需命令，请由管理员核对授权");
     }
     public void upload(String path, byte[] bytes) { upload(path, bytes, () -> false); }
+    public void uploadPackage(String path, InputStream input, long size, BooleanSupplier cancelled,
+                              java.util.function.LongConsumer progress) {
+        try (var sftp=SftpClientFactory.instance().createSftpClient(session);
+             var handle=sftp.open(path,SftpClient.OpenMode.Write,SftpClient.OpenMode.Create,SftpClient.OpenMode.Exclusive)) {
+            long end=System.nanoTime()+Duration.ofMinutes(60).toNanos();
+            byte[] buffer=new byte[32768];
+            long offset=0;
+            while (offset<size) {
+                if (cancelled.getAsBoolean()) throw new ApiException(409,"CANCELLED","已停止传输");
+                if (System.nanoTime()>=end) throw new ApiException(504,"SFTP_UPLOAD_TIMEOUT","传输超时");
+                int count=input.read(buffer,0,(int)Math.min(buffer.length,size-offset));
+                if (count<0) throw new EOFException();
+                sftp.write(handle,offset,buffer,0,count);
+                offset+=count;
+                progress.accept(offset);
+            }
+            if (input.read()!=-1) throw new IOException("Package size changed");
+        } catch (IOException ex) {
+            throw new ApiException(502,"SFTP_UPLOAD_FAILED","传输失败，未解压安装包");
+        }
+    }
     public void upload(String path, byte[] bytes, BooleanSupplier cancelled) {
         if (cancelled.getAsBoolean()) throw new ApiException(409, "CANCELLED", "上传派发前取消");
         try (var sftp = SftpClientFactory.instance().createSftpClient(session);

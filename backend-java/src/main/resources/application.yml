@@ -22,6 +22,9 @@ toolhelper:
     max-package-bytes: 1073741824
   shutdown-token: ${TOOLHELPER_SHUTDOWN_TOKEN:}
   data-root: ${TOOLHELPER_DATA_ROOT:.runtime/local-data}
+  software:
+    # 独占测试机的功能测试授权。授权和适配脚本均须在本机另外部署。
+    approval-sha256: ${TOOLHELPER_SOFTWARE_APPROVAL_SHA256:84a49e460e0ed1ac94ed512a768888b5da7c6a6cc333c5423b33678f27e5cd01}
   nodered:
     installer: ${TOOLHELPER_NODERED_INSTALLER:runtime-nodered/install-runtime.ps1}
     artifact-root: ${TOOLHELPER_NODERED_ARTIFACT_ROOT:.runtime/nodered-artifacts}

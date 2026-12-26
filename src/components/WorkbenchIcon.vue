@@ -2,6 +2,8 @@
 import BaseIcon from './ApiValidationIcon.vue'
 defineProps({ name: String, size: { type: Number, default: 18 }, filled: Boolean })
 const paths = {
+  uninstall: 'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7',
+  package: 'M21 7 12 2 3 7v10l9 5 9-5z M3 7l9 5 9-5M12 12v10M7.5 4.5l9 5v4',
   star: 'm12 2 3.15 6.45 7.1 1.03-5.13 5 1.22 7.06L12 18.2l-6.34 3.34 1.21-7.06-5.12-5 7.1-1.03Z',
   home: 'M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z',
   history: 'M3 11a9 9 0 1 1 2 7M3 4v7h6m3-4v5l3 2',

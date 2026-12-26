@@ -2,7 +2,7 @@
 
 调试工具助手 Web 版，将远程连接、数据库连接、接口验证、设备调试及运维工具集中到统一工作台。
 
-项目基于 Vue 3 和 Vite，采用 Composition API、Vue Router 和组件化布局。已有 15 个工具入口，具体范围与验收限制见下表。阶段15接入独立构建的 Node-RED 引擎、官方编辑器和 Java 本机生命周期管理。
+项目基于 Vue 3 和 Vite，采用 Composition API、Vue Router 和组件化布局。已有 20 个工具入口，具体范围与验收限制见下表。阶段15接入独立构建的 Node-RED 引擎、官方编辑器和 Java 本机生命周期管理。
 
 > 已实现工具的具体范围与验收限制见下表。数据库功能已使用隔离 MySQL/PostgreSQL 实例验证；接口验证已使用获授权的局域网目标实测登录、13 个 GET、设备/MQTT 查询及六类表格导出；MAC 查询已核对两个授权目标的 IP/MAC。Druid 按历史未授权漏洞复测，授权目标的 13 个端点均被业务平台登录拦截，结论为“本次未复现：全部检查端点的匿名访问已拦截”。外挂连接的实际认证和会话结果在外挂中查看；远程四协议真实服务验收仍待完成。Node-RED 已通过本机隔离流程验收，真实串口设备仍待验证。
 
@@ -89,6 +89,11 @@ pwsh -File packaging/release.ps1
 | 获取设备 MAC 地址 | `/tools/mac` | Java 查询 Windows 本机 IPv4 邻居映射；JSON 台账编辑/保存、单行/批量通信、取消、复制、选择行列导出 xlsx/docx |
 | Node-RED 可视化编排 | `/tools/nodered` | 独立 Node.js/Node-RED 环境、官方画布、原生导入/导出/部署/Debug、Java启停与更新快照；Windows x64，真实串口待验收 |
 | Druid 漏洞检测 | `/tools/druid` | Java 固定13项只读规则、显式批量/取消、脱敏证据、可选单组Druid凭据验证、按目标/列导出xlsx/docx；不覆盖全部CVE |
+| 环境检测 | `/tools/software-environment` | 通过共享 SSH 会话只读检查目录、版本、数据盘、命令、进程及端口。通过「现场准备」独立确认或设置 root 密码。 |
+| 软件安装 | `/tools/software` | Java 双层 ZIP 检查、样本比对、模板参数和容量预览。按主机授权、执行计划及脚本摘要控制执行。 |
+| 软件卸载 | `/tools/software-uninstall` | 查看主机快照，预览三种卸载模式和数据保护要求。仅允许核实双端回执的受管安装执行卸载。 |
+| 安装验证 | `/tools/software-verify` | 只读复查进程及监听状态，业务可用性仍需独立验证。 |
+| 操作记录 | `/tools/software-history` | 服务端最近 30 条检查及执行任务（内存）与本次页面操作日志。 |
 | KylinOS 运维策略 | `/tools/kylin` | Java SSH/SFTP、主机指纹、七项策略检测、变更预览/确认/备份/恢复；用户提供补丁的扫描/上传安装/验证、微信扫码密钥激活与xlsx导出，真实写入验收待完成 |
 | 基本串口调试 | `/tools/serial` | Java 本机串口枚举、参数与流控、文本/HEX收发、校验、定时发送和有界内存报文；真实设备未验收 |
 | 极早期 Modbus 调试 | `/tools/modbus` | Java 模拟串口实现申弘/南瑞怡和扫描、读取、轮询及确认式南瑞复位；真实设备未验收 |
@@ -96,6 +101,25 @@ pwsh -File packaging/release.ps1
 | Cron 表达式 | `/tools/cron` | Java 校验与生成：Spring六段/五段兼容子集、模板、字段解释、IANA时区与夏令时、未来执行时间分页预览及复制；只计算，不创建调度任务 |
 | SQL 语句生成与格式化 | `/tools/sql` | Java MySQL/PostgreSQL 五类结构化生成、受限保真格式化、UTF-8导入/复制/.sql下载；不连接或执行数据库 |
 | AES 加密/解密 | `/tools/aes` | Java AES CBC/ECB/CTR/GCM加解密、编码与密钥校验、结果复制/下载、显式旧ToolHelper解密兼容 |
+
+## 软件安装与卸载联调
+
+- 点击「软件安装 → 选择安装包」，直接从电脑选择 ZIP（最大 2 GiB）。浏览器将文件传给本机 Java 服务，自动识别、校验、匹配。无需配置目录或手动导入清单。检查通过后点击「确认选择」，取消或检查失败不会替换原包。
+- `PUT /api/v1/software/packages/upload` 沿用本机来源和会话校验，使用已知长度的二进制流。临时文件放在数据根目录 `software/incoming/`，内层数据库 ZIP 还需占用 Java 临时目录空间。检查结束后释放临时文件。服务端仅保留检查记录用于预览，不修改原文件、不传至远程站端。
+- 服务端默认读取 `backend-java/src/main/resources/software/reference.json`。可将同格式文件放入数据根目录的 `software/catalogs/reference.json`，用独立核实的 `--toolhelper.software.catalog-sha256=摘要` 启动。配置后校验不通过将阻止服务启动。参考清单只登记样本，不提供脚本授权或签名发布。
+- 「版本适配清单」可查看已登记版本和摘要，用「对比 JSON」在浏览器内预览正式参考清单的增删与变更。预览不会更新服务端清单或授予执行权限。
+- 连接管理沿用 KylinOS 主机指纹和 SSH 会话。环境检测与安装验证只读取用户可见状态。打开「环境检测 → 现场准备」或「软件安装 → root 密码 → 修改」，选择「现场已完成」只记录人工确认。选择「本次设置 root 密码」会调用 `POST /api/v1/software/root-password/prepare`，检查主机并取得五分钟内一次有效的确认标识。核对目标和指纹，分别输入普通用户 sudo 密码与两次新密码，勾选确认后由 `POST /api/v1/software/root-password` 通过独立 SSH 终端执行 `sudo passwd root`。仅限明确授予 `root-password` 的独占主机、指纹和用户。未知提示、连接异常或缺少成功回执时需现场核对，不自动重试。切换连接会清除准备状态。
+- 预览自动刷新主机检查。安装和卸载计划五分钟内一次有效。确认安装会重传原文件，Java 校验摘要后分块 SFTP 上传并校验远端摘要。上传与解压后，第 4 步「设置目录可执行权限」独立执行 `chmod +x -R /data/usershare/firestation`。范围包括新解压的普通文件，沿用脚本的 `umask 077`。脚本核对任务目录、设备号、inode、属主和挂载，拒绝链接与特殊文件，检查关键程序可执行后才生成配置并安装。卸载单独复核双端回执、服务注册和目标 IP。
+
+### 执行边界和验收
+
+原版已在指定麒麟独占测试机通过 YDY-2025060001 极早期基础安装和彻底卸载。新版改密与递归授权仅经过隔离测试，尚未在该机实测。开发机只为该目标部署了授权文件和脚本。页面不能自行授权，未开放自动重启。
+
+- 运行时从数据根下读取 `software/deployment.json` 和 `software/adapters/station.sh`。发行方独立核定的前者 SHA-256 由启动配置 `toolhelper.software.approval-sha256` 固定。后者要求 LF 换行，内容摘要需匹配审核文件。审核文件字段为 `fingerprint`、`username`、`version`、`packageSha256`、`adapterSha256`、`operations`、`reserveMiB`。按授权登记操作（install、keep、backup、purge、root-password），余量必须大于零。配置缺失、摘要不符、目标不符或权限不足时不可继续。此机制是本机离线摘要固定，未实现签名发布系统。
+- 通过 dedicatedHost 限定独占主机 IPv4 和端口 22。该主机的 allowAllInstallOptions 为 true 时开放两套系统及各自支持的配置，缺省时仅允许极早期基础安装。此机经确认允许厂商初始化工具短时使用应用口令参数。其他主机仍需 /proc 进程隔离。确认框中的 sudo 密码按次通过本机执行请求头 X-ToolHelper-Sudo 编码传入，经 SSH 标准输入交给 sudo，不保存。数据库直接使用 gs_initdb，兼容库链接仅在安装树内创建，EMQX 由站端接管。
+- 安装成功后本机回执写入 `software/receipts/`，远端在安装目录外保存回执和系统文件摘要。历史安装没有这些凭据时拒绝接管。卸载前须手工退出桌面客户端。保留模式将整棵安装树迁至独立保留目录。备份模式在停服后创建冷备、比对摘要并解压到隔离目录逐项比较。保留或备份目录为 `/data/usershare/backup-任务标识`。文件比对不能证明数据库可以启动，备份模式需另行验证数据库恢复。独占测试机已开放三种受管卸载模式供手动测试，只有彻底卸载通过实机验收。
+- 任务期间按阶段读取状态。取消只在安全边界生效，部分变更或 SSH 结果不明须检查现场，不自动回滚或重试。当前任务记录存在服务进程内，重启不恢复运行中的作业。
+- 可用 `mvn -f backend-java/pom.xml test "-Dsoftware.sample=安装包绝对路径" "-Dtest=PackageInspectorTest,SoftwareHttpTest,StationDeploymentTest,RootPasswordSshTest"` 复核文档样本和本机 HTTP 契约。
 
 ## 环境要求
 
