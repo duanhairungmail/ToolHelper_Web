@@ -94,19 +94,23 @@ public final class KylinPlanService {
             }
             case "opengauss" -> {
                 if (before.values().stream().anyMatch(v -> v.equals("MISSING"))) throw new ApiException(409, "OPENGAUSS_CONFIG_MISSING", "固定数据目录的配置文件缺失，未猜测其他数据库目录");
-                String databaseCheck = "set -eu\nowner=$(stat -c '%U' -- " + quote(KylinPolicyCatalog.DATABASE)
-                        + ")\nrunuser -l \"$owner\" -c 'gsql --version'\n";
-                var product = ssh.run(databaseCheck, sudo, request.sudoPassword(), 30, () -> false);
-                if (product.exitCode() != 0 || !product.output().toLowerCase(Locale.ROOT).contains("opengauss")
-                        || !product.output().matches("(?s).*\\b6\\.0\\.1\\b.*"))
-                    throw new ApiException(409, "OPENGAUSS_VERSION_UNVERIFIED", "未确认配置属主环境中的openGauss 6.0.1，不能套用用户提供的模板");
+                KylinProbe.requireOpenGaussVersion("gsql", ssh.run(KylinTemplates.GSQL_VERSION, sudo, request.sudoPassword(), 30, () -> false));
                 if (action.equals("DEPLOY")) {
                     files = KylinTemplates.database(params, KylinTemplates.asset("pg_hba.conf"), KylinTemplates.asset("postgresql.conf"));
                     impacts.add("替换为用户提供模板的限制来源版本；模板中的其他参数也会替换，请逐项核对预览。密码认证改为sha256需要数据库用户具备相应口令摘要。");
                     actions.add("只替换配置，不自动reload或restart；listen_addresses需维护窗口重启才能生效");
-                } else {
-                    actions.add("以配置属主身份执行gs_ctl reload；失败不回退restart");
+                } else if (action.equals("RELOAD")) {
+                    KylinProbe.requireOpenGaussVersion("gs_ctl", ssh.run(KylinTemplates.GS_CTL_VERSION, sudo, request.sudoPassword(), 30, () -> false));
+                    actions.add("以数据目录属主身份执行 gs_ctl reload；失败不回退 restart");
                     impacts.add("reload不能应用listen_addresses等启动参数；连接验证需另行核对，不自动重启数据库。");
+                } else if (action.equals("RESTART")) {
+                    before = KylinOpenGaussRestart.snapshot(ssh, sudo, request.sudoPassword(), () -> false, before);
+                    impacts.addFirst("重启将断开现有数据库连接，未提交的事务可能回滚。请在维护窗口执行。");
+                    if ("active".equals(before.get("station")))
+                        impacts.add("站端服务 StationServerService 正在运行，数据库重启期间业务可能中断。");
+                    impacts.add("重启使用服务器上已保存的配置，页面中尚未部署的输入不会生效。");
+                    actions.add("重启 opengauss.service（当前主进程 PID " + before.get("pid") + "），随后核对新进程和数据目录。");
+                    actions.add("数据目录：" + KylinPolicyCatalog.DATABASE);
                 }
             }
             case "optimization" -> {
@@ -130,7 +134,8 @@ public final class KylinPlanService {
                     ? "[二进制资产；核对SHA256]" : new String(file.bytes(), StandardCharsets.UTF_8);
             changes.add(new Change(file.path(), before.get("file." + i), file.secret() ? "SECRET" : KylinFiles.hash(file.bytes()), content, file.mode()));
         }
-        String backupId = UUID.randomUUID().toString();
+        // 独立重启不写配置，避免把本次运行状态登记为可恢复的文件备份。
+        String backupId = action.equals("RESTART") ? null : UUID.randomUUID().toString();
         Plan plan = new Plan(UUID.randomUUID().toString(), connection.connectionId(), connection.host() + ":" + connection.port(), request.feature(), action,
                 KylinProbe.revision(before), List.copyOf(changes), List.copyOf(actions), List.copyOf(impacts), backupId, Instant.now().plusSeconds(300));
         return new Prepared(plan, files, paths, units, before, selected, restorePoint, params);

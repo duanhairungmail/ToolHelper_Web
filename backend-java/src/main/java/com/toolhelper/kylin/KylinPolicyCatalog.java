@@ -8,14 +8,15 @@ import static com.toolhelper.kylin.KylinModels.*;
 public final class KylinPolicyCatalog {
     private KylinPolicyCatalog() {}
     public static final String VERSION = "toolhelper-kylin-1";
-    public static final String DATABASE = "/data/usershare/firestation/db/opengauss/data/single_node";
+    static final String OPENGAUSS_HOME = "/data/usershare/firestation/db/opengauss";
+    public static final String DATABASE = OPENGAUSS_HOME + "/data/single_node";
     public static final String BACKUPS = "/var/lib/toolhelper/operations/";
     public static final List<Feature> FEATURES = List.of(
         new Feature("activation", "系统激活", "检测激活状态；微信扫描目标二维码取得激活码后提交密钥激活", List.of()),
         new Feature("reboot", "定时重启（自动登录）", "按目标时区执行；默认带LightDM临时自动登录，重启后清理", List.of("DEPLOY", "UNINSTALL", "RESTORE")),
         new Feature("logs", "日志优化", "先预览保留规则；已删除的日志不能恢复", List.of("DEPLOY", "CLEAN_NOW", "UNINSTALL", "RESTORE")),
         new Feature("vnc", "VNC Server", "默认回环监听；LAN监听需显式选择，口令不出现在命令行", List.of("DEPLOY", "START", "STOP", "UNINSTALL", "RESTORE")),
-        new Feature("opengauss", "openGauss连接配置", "使用用户提供的模板，限制明确IPv4来源；reload与重启分开", List.of("DEPLOY", "RELOAD", "UNINSTALL", "RESTORE")),
+        new Feature("opengauss", "openGauss连接配置", "配置部署、重新加载和重启数据库服务分别确认", List.of("DEPLOY", "RELOAD", "RESTART", "UNINSTALL", "RESTORE")),
         new Feature("patch", "漏洞检测", "检测补丁版本，确认后上传并安装用户提供的kylin-offline-upgrade补丁，再核对包及服务状态", List.of("REPAIR")),
         new Feature("optimization", "系统优化", "逐项扫描及选择，按变更前状态恢复；14项均可选择应用，停用前核对业务影响", List.of("APPLY", "UNINSTALL", "RESTORE"))
     );

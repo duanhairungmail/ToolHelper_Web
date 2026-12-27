@@ -225,7 +225,7 @@ watch(activationRunning, active => {
               <span v-if="feature === 'reboot'">按目标时区执行，计划使用五段数字或 *。部署不立即重启。计划触发时临时启用 LightDM 自动登录，启动后最多等待指定用户 X11 会话 60 秒再移除配置，清理失败需现场核对。</span>
               <span v-else-if="feature === 'logs'">按保留规则清理归档与临时文件。立即清理前请预览范围，已删除的内容不可恢复。</span>
               <span v-else-if="feature === 'vnc'">默认使用回环地址，局域网监听需明确填写。VNC 口令在部署确认时填写。</span>
-              <span v-else>配置替换前保留备份，重新加载与重启分开执行。</span>
+              <span v-else>仅修改授权来源时可重新加载配置。修改监听 IPv4 后，需在部署完成后重启数据库服务，现有连接将断开。</span>
             </div>
           </div>
           <div v-else-if="feature === 'patch'" class="parameter-area"><div class="patch-package"><div class="file-icon"><Icon name="file" :size="24" /></div><div><strong>{{ caps?.patch?.file || '补丁资源尚未获取' }}</strong><p>目标版本 {{ caps?.patch?.version || '—' }} · {{ caps?.patch?.architecture || '—' }}</p></div><span class="badge neutral">本地补丁</span></div><div class="inline-note"><Icon name="info" :size="16" />修复会上传并安装提供的补丁，安装脚本会启用并重启离线升级服务；验证包版本、配置和服务状态。结果仅基于此补丁版本，不代表其他漏洞均已修复。</div></div>
@@ -236,7 +236,7 @@ watch(activationRunning, active => {
             <div class="primary-actions">
               <button v-if="feature === 'activation'" class="button primary" :disabled="locked || !connection || activationStatus === 'ACTIVATED'" @click="openActivation"><Icon name="key" :size="16" />密钥激活</button>
               <button v-for="item in directActions" :key="item" class="button"
-                :class="{ primary: ['DEPLOY','REPAIR','APPLY'].includes(item), 'danger-text': ['UNINSTALL','STOP','CLEAN_NOW'].includes(item) }"
+                :class="{ primary: ['DEPLOY','REPAIR','APPLY'].includes(item), 'danger-text': ['UNINSTALL','STOP','CLEAN_NOW','RESTART'].includes(item) }"
                 :disabled="locked || !connection || (item === 'UNINSTALL' && !hasBackup) || (item === 'APPLY' && !params.optimizationIds.length)"
                 :title="item === 'UNINSTALL' ? '恢复到本工具首次变更前，保留原有配置' : undefined" @click="beginAction(item)">
                 {{ item === 'DEPLOY' ? '预览部署' : actionText(item) }}
@@ -296,7 +296,7 @@ watch(activationRunning, active => {
       <div class="confirm-target"><Icon name="server" :size="23" /><div><strong class="wrap">{{ plan.target }}</strong><span>{{ currentFeature?.name }} · {{ actionText(plan.action) }}</span></div></div>
       <div class="impact-box"><Icon name="warning" :size="20" /><div><strong>本次操作的影响</strong><ul class="impacts"><li v-for="impact in plan.impacts" :key="impact">{{ impact }}</li></ul></div></div>
       <p v-for="operation in plan.serviceActions" :key="operation" class="service-action wrap">{{ operation }}</p>
-      <details class="command-details"><summary>查看文件内容与校验详情（{{ plan.changes.length }} 项）</summary><details v-for="change in plan.changes" :key="change.path"><summary class="wrap">{{ change.path }} · 权限 {{ change.mode }}</summary><p class="wrap">原状态 {{ change.beforeHash }}<br>目标状态 {{ change.afterHash }}</p><pre class="file-content">{{ change.content }}</pre></details><p class="wrap">{{ feature === 'patch' ? '安装记录 ID' : '备份 ID' }} {{ plan.backupId }}</p></details>
+      <details v-if="plan.backupId" class="command-details"><summary>查看文件内容与校验详情（{{ plan.changes.length }} 项）</summary><details v-for="change in plan.changes" :key="change.path"><summary class="wrap">{{ change.path }} · 权限 {{ change.mode }}</summary><p class="wrap">原状态 {{ change.beforeHash }}<br>目标状态 {{ change.afterHash }}</p><pre class="file-content">{{ change.content }}</pre></details><p class="wrap">{{ feature === 'patch' ? '安装记录 ID' : '备份 ID' }} {{ plan.backupId }}</p></details>
       <label v-if="feature === 'vnc' && action === 'DEPLOY'" class="dialog-field">本次 VNC 口令（恰好 8 个 ASCII 字符）<input v-model="vncPassword" type="password" minlength="8" maxlength="8" autocomplete="new-password" /></label>
       <footer class="dialog-footer"><span><Icon name="lock" :size="13" />{{ connection?.system.uid !== '0' ? '已验证的 sudo 密码自动复用；' : '' }}执行不自动重试</span><div class="button-row"><button class="button" autofocus :disabled="busy" @click="closePlan">取消</button><button class="button primary" :disabled="busy || (feature === 'vnc' && action === 'DEPLOY' && !/^[\x20-\x7e]{8}$/.test(vncPassword))" @click="approve">确认{{ actionText(plan.action) }}</button></div></footer>
     </dialog>

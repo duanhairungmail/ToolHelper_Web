@@ -36,6 +36,8 @@ class KylinOpsTest {
         volatile boolean failApply;
         volatile String restoreState;
         volatile String commandError;
+        volatile int databasePid = 100;
+        volatile boolean keepDatabasePid, stationDown;
         volatile boolean patchMode, failPatchValidate, failPatchInstall, failPatchQuery, patchNoVersionChange;
         volatile String patchVersion = "1.0.0.33-0k1.9", patchStatus = "install ok installed", patchUnit = "loaded|active|enabled", uploadedHash;
         Fixture(Path path) throws Exception {
@@ -78,7 +80,20 @@ class KylinOpsTest {
                             String stdin = new String(getInputStream().readNBytes(15), StandardCharsets.UTF_8);
                             getOutputStream().write((stdin.equals("fixture-sudo!!\n") ? "stdin-ok" : "stdin-invalid").getBytes(StandardCharsets.UTF_8));
                         } else if (command.contains("os=")) getOutputStream().write("os=kylin\nversion=V10\narch=x86_64\nuid=0\nsystemd=yes\ndpkg=yes\ndisplay=/usr/sbin/lightdm\ntimezone=CST\n".getBytes(StandardCharsets.UTF_8));
-                        else if (command.contains("printf") && command.contains("file.0=")) getOutputStream().write(("file.0=" + fileState + "\n").getBytes(StandardCharsets.UTF_8));
+                        else if (command.contains("/bin/gsql") && command.contains("--version")) {
+                            getOutputStream().write("gsql (openGauss 6.0.1)\n".getBytes(StandardCharsets.UTF_8));
+                        } else if (command.contains("systemctl show -p MainPID")) {
+                            if (databasePid <= 0) { onExit(1); return; }
+                            String station = stationDown && databasePid > 100 ? "inactive" : "active";
+                            getOutputStream().write(("pid=" + databasePid + "\nstation=" + station + "\n").getBytes(StandardCharsets.UTF_8));
+                        } else if (command.contains("systemctl restart opengauss.service")) {
+                            if (failApply) { onExit(1); return; }
+                            if (!keepDatabasePid) databasePid++;
+                        } else if (command.contains("printf") && command.contains("file.0=")) {
+                            String states = "file.0=" + fileState + "\n";
+                            if (command.contains("file.1=")) states += "file.1=" + fileState + "\n";
+                            getOutputStream().write(states.getBytes(StandardCharsets.UTF_8));
+                        }
                         else if (command.contains("chmod a-x")) {
                             if (failApply) { onExit(1); return; }
                             String[] attrs = fileState.split("\\|");
@@ -309,6 +324,99 @@ class KylinOpsTest {
         assertEquals("Fixture!", new String(cipher.doFinal(encoded), StandardCharsets.US_ASCII));
         assertThrows(ApiException.class, () -> KylinTemplates.vncPassword("too-long-password"));
         assertThrows(ApiException.class, () -> KylinTemplates.vncPassword("中文123456"));
+    }
+    @Test void databaseRestartBindsToRunningInstanceAndNeedsFreshConfirmation() throws Exception {
+        try (var fixture = new Fixture(root.resolve("ssh")); var service = connectedService(fixture)) {
+            fixture.fileState = "a".repeat(64) + "|600|1000|1000";
+            String id = service.connection().connectionId();
+            var request = new PlanRequest(id, "opengauss", "RESTART", null, null);
+            fixture.databasePid = 0;
+            assertEquals("OPENGAUSS_INSTANCE_UNVERIFIED", assertThrows(ApiException.class, () -> service.plan(request)).code());
+            fixture.databasePid = 100;
+            var stale = service.plan(request);
+            assertThrows(ApiException.class, () -> service.execute(new ExecuteRequest(stale.planId(), false, null, null)));
+            fixture.databasePid++;
+            var rejected = await(service, service.execute(new ExecuteRequest(stale.planId(), true, null, null)));
+            assertEquals("KYLIN_PLAN_STALE", rejected.code());
+            var fresh = service.plan(request);
+            assertTrue(fresh.changes().isEmpty());
+            assertTrue(fixture.commands.stream().noneMatch(c -> c.contains("systemctl restart")));
+            var confirm = new ExecuteRequest(fresh.planId(), true, null, null);
+            assertEquals("SUCCEEDED", await(service, service.execute(confirm)).status());
+            assertEquals("KYLIN_PLAN_EXPIRED", assertThrows(ApiException.class, () -> service.execute(confirm)).code());
+            assertEquals(1, fixture.commands.stream().filter(c -> c.contains("systemctl restart")).count());
+            assertTrue(service.backups(id).isEmpty());
+        }
+    }
+    @Test void databaseRestartDoesNotReportSuccessForFailureUnchangedPidOrStoppedStation() throws Exception {
+        try (var fixture = new Fixture(root.resolve("ssh")); var service = connectedService(fixture)) {
+            fixture.fileState = "a".repeat(64) + "|600|1000|1000";
+            var request = new PlanRequest(service.connection().connectionId(), "opengauss", "RESTART", null, null);
+            for (String code : List.of("OPENGAUSS_RESTART_FAILED", "OPENGAUSS_RESTART_UNVERIFIED", "OPENGAUSS_STATION_INACTIVE")) {
+                fixture.failApply = code.equals("OPENGAUSS_RESTART_FAILED");
+                fixture.keepDatabasePid = code.equals("OPENGAUSS_RESTART_UNVERIFIED");
+                fixture.stationDown = code.equals("OPENGAUSS_STATION_INACTIVE");
+                var plan = service.plan(request);
+                var task = await(service, service.execute(new ExecuteRequest(plan.planId(), true, null, null)));
+                assertEquals("PARTIAL", task.status());
+                assertEquals(code, task.code());
+            }
+            assertEquals(3, fixture.commands.stream().filter(c -> c.contains("systemctl restart")).count());
+        }
+    }
+    @Test void openGaussVersionChecksRejectWrongProductsVersionsAndFailedCommands() {
+        for (String output : List.of("gsql (PostgreSQL 6.0.1)", "gsql (openGauss 6.0.10)", "")) {
+            var failure = assertThrows(ApiException.class, () -> KylinProbe.requireOpenGaussVersion(
+                    "gsql", new KylinSshClient.Reply(0, output, "")));
+            assertEquals("OPENGAUSS_VERSION_UNVERIFIED", failure.code());
+        }
+        var failure = assertThrows(ApiException.class, () -> KylinProbe.requireOpenGaussVersion("gs_ctl",
+                new KylinSshClient.Reply(127, "gs_ctl (openGauss 6.0.1)", "error while loading shared libraries: secret")));
+        assertTrue(failure.getMessage().contains("动态库"));
+        assertFalse(failure.getMessage().contains("secret"));
+    }
+
+    @Test void openGaussCommandsWorkWithoutLoginPathAndPropagateReloadFailures() throws Exception {
+        Path bash = Path.of("D:/DevlopEnvironment/hermes-git/bin/bash.exe");
+        Assumptions.assumeTrue(Files.isExecutable(bash), "需要已安装的Bash验证数据库命令");
+        var plan = new Plan("plan", "connection", "fixture", "opengauss", "RELOAD", "revision",
+                List.of(), List.of(), List.of(), "backup", Instant.now().plusSeconds(300));
+        var prepared = new KylinPlanService.Prepared(plan, List.of(), List.of(), List.of(), Map.of(), List.of(), null, params());
+        String reload = KylinExecutor.apply(prepared, List.of(), "/tmp/fixture");
+        // 用同名 Bash 函数模拟目标端工具，清空 PATH 和库路径，避免调用宿主机服务。
+        String fixture = """
+                set -eu
+                PATH=/nonexistent
+                unset LD_LIBRARY_PATH
+                stat() { test "$4" = '%s' || return 1; echo fixture_owner; }
+                runuser() (
+                    test "$1 $2 $3" = '-l fixture_owner -c'
+                    unset LD_LIBRARY_PATH
+                    eval "$4"
+                )
+                function %s/bin/gsql {
+                    test "$LD_LIBRARY_PATH" = '%s/lib'
+                    test "$*" = '--version'
+                    echo 'gsql (openGauss 6.0.1)'
+                }
+                function %s/bin/gs_ctl {
+                    test "$LD_LIBRARY_PATH" = '%s/lib'
+                    if test "$*" = '--version'; then echo 'gs_ctl (openGauss 6.0.1)'; return; fi
+                    test "$*" = 'reload -D %s'
+                    echo reload
+                    return "$reload_status"
+                }
+                """.formatted(KylinPolicyCatalog.DATABASE, KylinPolicyCatalog.OPENGAUSS_HOME, KylinPolicyCatalog.OPENGAUSS_HOME,
+                        KylinPolicyCatalog.OPENGAUSS_HOME, KylinPolicyCatalog.OPENGAUSS_HOME, KylinPolicyCatalog.DATABASE);
+        for (int status : List.of(0, 7)) {
+            Path script = root.resolve("opengauss-" + status + ".sh");
+            Files.writeString(script, fixture + "reload_status=" + status + "\n"
+                    + KylinTemplates.GSQL_VERSION + KylinTemplates.GS_CTL_VERSION + reload);
+            var process = new ProcessBuilder(bash.toString(), script.toString().replace('\\', '/')).redirectErrorStream(true).start();
+            String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+            assertEquals(status, process.waitFor(), output);
+            assertEquals(List.of("gsql (openGauss 6.0.1)", "gs_ctl (openGauss 6.0.1)", "reload"), output.lines().toList());
+        }
     }
     @Test void stalePlanNeverDispatchesMutationAndSuccessfulPlanCannotReplay() throws Exception {
         try (var fixture = new Fixture(root.resolve("ssh")); var service = connectedService(fixture)) {

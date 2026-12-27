@@ -47,6 +47,34 @@ test('策略草稿按功能隔离，更换连接后清除旧主机的输入及�
   } finally { vm.unmount() }
 })
 
+test('openGauss 部署和重启分别确认，取消重启不执行，重复确认只提交一次', async () => {
+  const executed = []
+  const vm = mount({
+    capabilities: async () => ({ features: [{ id: 'opengauss', actions: ['DEPLOY', 'RELOAD', 'RESTART'] }] }),
+    plan: async ({ action }) => ({ planId: action + '-plan', action, feature: 'opengauss', changes: [] }),
+    execute: async ({ planId }) => {
+      executed.push(planId)
+      return { taskId: planId, status: 'SUCCEEDED' }
+    }
+  })
+  try {
+    await settle()
+    vm.state.feature.value = 'opengauss'
+    await nextTick()
+    await vm.state.beginAction('DEPLOY')
+    await vm.state.approve()
+    await vm.state.beginAction('RESTART')
+    assert.equal(vm.state.plan.value.action, 'RESTART')
+    vm.state.closePlan()
+    await vm.state.approve()
+    assert.deepEqual(executed, ['DEPLOY-plan'])
+    await vm.state.beginAction('RESTART')
+    await vm.state.approve()
+    await vm.state.approve()
+    assert.deepEqual(executed, ['DEPLOY-plan', 'RESTART-plan'])
+  } finally { vm.unmount() }
+})
+
 test('补丁修复需确认才安装，扫描和验证只读取最新结果', async () => {
   let reads = 0, writes = 0
   const vm = mount({ capabilities: async () => ({ features: [{ id: 'patch', actions: ['REPAIR'] }] }),

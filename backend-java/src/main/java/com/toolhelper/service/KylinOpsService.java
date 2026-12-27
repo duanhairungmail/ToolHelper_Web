@@ -148,9 +148,12 @@ public class KylinOpsService implements AutoCloseable {
             try {
                 executor.execute(current, transport, sudo, prepared, request.sudoPassword(), request.vncPassword(), job.cancelled::get,
                         value -> job.step = value, () -> job.mutationStarted = true);
-                job.status = "SUCCEEDED"; job.message = prepared.view().feature().equals("patch")
-                        ? "补丁安装完成，包版本、配置状态及服务验证通过；可点击验证重新检查。结果基于用户提供的补丁版本，不代表其他漏洞均已修复。"
-                        : "步骤执行及后置验证完成；配置生效范围见计划说明";
+                job.status = "SUCCEEDED";
+                job.message = switch (prepared.view().action()) {
+                    case "RESTART" -> "openGauss 已重启，新主进程与数据目录核对通过。请从授权客户端测试连接。";
+                    case "REPAIR" -> "补丁安装完成，包版本、配置状态及服务验证通过；可点击验证重新检查。结果基于用户提供的补丁版本，不代表其他漏洞均已修复。";
+                    default -> "步骤执行及后置验证完成；配置生效范围见计划说明";
+                };
             } catch (ApiException failure) {
                 job.code = failure.code();
                 boolean unknown = Set.of("SSH_COMMAND_TIMEOUT", "SSH_IO_ERROR", "SSH_EXIT_UNKNOWN", "SSH_OUTPUT_LIMIT", "CANCELLED").contains(failure.code());

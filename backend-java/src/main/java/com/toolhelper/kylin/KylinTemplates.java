@@ -151,6 +151,18 @@ public final class KylinTemplates {
         return scheduled ? List.of(cleanup,
                 file("/etc/cron.d/clean-logs", "# ToolHelper retention policy\n" + cron(params.schedule()) + " root /usr/local/bin/clean-logs.sh\n", "644")) : List.of(cleanup);
     }
+    static final String GSQL_VERSION = databaseCommand("gsql", "--version");
+    static final String GS_CTL_VERSION = databaseCommand("gs_ctl", "--version");
+    static final String GS_CTL_RELOAD = databaseCommand("gs_ctl", "reload -D " + quote(KylinPolicyCatalog.DATABASE));
+
+    // 非交互登录可能没有加载数据库环境。在切换到数据目录属主后，仅为本次工具调用指定同一安装目录的库。
+    private static String databaseCommand(String tool, String arguments) {
+        String home = KylinPolicyCatalog.OPENGAUSS_HOME;
+        String command = "LD_LIBRARY_PATH=" + quote(home + "/lib") + " " + quote(home + "/bin/" + tool) + " " + arguments;
+        return "set -eu\nowner=$(stat -c '%U' -- " + quote(KylinPolicyCatalog.DATABASE) + ")\n"
+                + "runuser -l \"$owner\" -c " + quote(command) + "\n";
+    }
+
     public static List<File> database(Params params, byte[] hbaTemplate, byte[] configTemplate) {
         String source = cidr(params.allowedCidr()), address = ipv4(params.listenAddress());
         StringBuilder hba = new StringBuilder("# ToolHelper derived from user supplied template; remote source restricted\n");

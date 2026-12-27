@@ -17,7 +17,12 @@ public final class KylinExecutor {
             KylinPatch.execute(connection, ssh, sudo, prepared, sudoPassword, cancelled, step, mutationStarted, backups);
             return;
         }
-        var plan = prepared.view(); String directory = KylinPolicyCatalog.BACKUPS + plan.backupId();
+        var plan = prepared.view();
+        if (plan.feature().equals("opengauss") && plan.action().equals("RESTART")) {
+            KylinOpenGaussRestart.execute(ssh, sudo, prepared, sudoPassword, cancelled, step, mutationStarted);
+            return;
+        }
+        String directory = KylinPolicyCatalog.BACKUPS + plan.backupId();
         String staging = "/tmp/toolhelper-" + plan.backupId();
         List<KylinTemplates.File> files = new ArrayList<>();
         step.accept("PRECHECK");
@@ -148,8 +153,7 @@ public final class KylinExecutor {
                 else script.append("systemctl ").append(prepared.view().action().toLowerCase(Locale.ROOT)).append(" x11vnc.service\n");
             }
             case "opengauss" -> {
-                if (prepared.view().action().equals("RELOAD")) script.append("owner=$(stat -c '%U' -- ").append(quote(KylinPolicyCatalog.DATABASE)).append(")\n")
-                        .append("runuser -l \"$owner\" -c ").append(quote("gs_ctl reload -D " + quote(KylinPolicyCatalog.DATABASE))).append('\n');
+                if (prepared.view().action().equals("RELOAD")) script.append(KylinTemplates.GS_CTL_RELOAD);
             }
             case "optimization" -> {
                 for (var opt : prepared.optimizations()) {

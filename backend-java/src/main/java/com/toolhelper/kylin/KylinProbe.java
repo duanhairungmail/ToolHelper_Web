@@ -95,6 +95,23 @@ public final class KylinProbe {
             throw new ApiException(502, "KYLIN_STATE_INVALID", "服务状态格式不正确，不用于变更命令");
     }
     public static String revision(Map<String, String> state) { return KylinFiles.hash(state.toString().getBytes(StandardCharsets.UTF_8)); }
+    static void requireOpenGaussVersion(String tool, KylinSshClient.Reply reply) {
+        // 仅记录固定工具名、退出码和错误类别，避免回显登录脚本或远端错误中的敏感信息。
+        String reason;
+        if (reply.exitCode() != 0) {
+            reason = reply.error().contains("error while loading shared libraries")
+                    ? "动态库加载失败，请检查 " + KylinPolicyCatalog.OPENGAUSS_HOME + "/lib"
+                    : "版本命令执行失败（退出码 " + reply.exitCode() + "），请检查数据目录属主及 "
+                            + KylinPolicyCatalog.OPENGAUSS_HOME + "/bin/" + tool + " 的执行权限";
+        } else if (reply.output().lines().anyMatch(line -> line.matches("(?i).*\\bopenGauss\\b.*\\b6\\.0\\.1\\b.*"))) {
+            return;
+        } else {
+            reason = "版本输出未匹配 openGauss 6.0.1，请核对安装版本";
+        }
+        LOG.warn("openGauss 预检失败 tool={} exitCode={} reason={}", tool, reply.exitCode(), reason);
+        throw new ApiException(409, "OPENGAUSS_VERSION_UNVERIFIED", tool + " " + reason);
+    }
+
     /** 与清理脚本相同的固定范围；仅汇总大小，不把目标文件名拼回shell。 */
     public static String logCandidates(KylinSshClient ssh, Params params, boolean sudo, String password) {
         KylinTemplates.logs(params, false); // 统一保留期边界校验。

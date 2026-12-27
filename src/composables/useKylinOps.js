@@ -9,7 +9,8 @@ export const kylinLabel = value => ({ ACTIVATED: '已激活', NOT_ACTIVATED: '�
   PATCH_VERIFIED: '补丁版本及运行状态验证通过', PATCH_NOT_VERIFIED: '补丁验证未通过，需核对',
   SUCCEEDED: '验证通过', FAILED: '失败', PARTIAL: '部分生效，需核对', CANCELLED: '已取消', CANCELLING: '正在停止后续步骤',
   UNKNOWN_REMOTE_STATE: '远程状态待核对', DEPLOY: '部署', UNINSTALL: '卸载', RESTORE: '恢复备份', START: '启动服务', STOP: '停止服务',
-  CLEAN_NOW: '立即清理（不可恢复）', RELOAD: '重新加载配置', APPLY: '应用选中优化', PRECHECK: '预检', BACKUP: '备份',
+  CLEAN_NOW: '立即清理（不可恢复）', RELOAD: '重新加载配置', RESTART: '重启数据库服务', RESTARTING: '正在重启数据库服务',
+  APPLY: '应用选中优化', PRECHECK: '预检', BACKUP: '备份',
   VALIDATING: '语法与完整性检查', APPLYING: '应用策略', VERIFYING: '后置验证', UPLOADING: '上传补丁', INSTALLING: '安装补丁', REPAIR: '修复', TEMP_CLEANUP_FAILED: '临时目录清理失败',
   ACTIVATE: '密钥激活', GETTING_QR: '获取二维码', WAITING_CODE: '等待微信扫码及激活码', SUBMITTING_CODE: '已提交激活码', ACTIVATING: '正在激活', COMPLETED: '已完成' }[value] || value)
 
