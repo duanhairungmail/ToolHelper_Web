@@ -46,7 +46,7 @@ public class TargetApiClient implements AutoCloseable {
     public String login(URI origin, LoginRequest request) throws InterruptedException {
         String user = field(request.username(), 256, true), password = field(request.password(), 2048, true);
         if (!Set.of("PLAIN", "AES_CBC").contains(String.valueOf(request.credentialMode()))
-                || !Set.of("JSON", "LEGACY_QUERY").contains(String.valueOf(request.loginFormat()))) {
+                || !Set.of("JSON", "FORM", "LEGACY_QUERY").contains(String.valueOf(request.loginFormat()))) {
             throw new ApiException(400, "INVALID_LOGIN_MODE", "请选择明文/AES-CBC及JSON/旧版查询参数格式");
         }
         if (request.credentialMode().equals("AES_CBC")) { user = encrypt(user); password = encrypt(password); }
@@ -56,7 +56,9 @@ public class TargetApiClient implements AutoCloseable {
             path += "?userName=" + TargetAddressPolicy.encode(user) + "&password=" + TargetAddressPolicy.encode(password);
             body = "";
         }
-        Reply reply = exchange(origin, path, "POST", body, null);
+        Reply reply = request.loginFormat().equals("FORM")
+                ? exchange(origin, path, "POST", form(Map.of("userName", user, "password", password)), null, "application/x-www-form-urlencoded")
+                : exchange(origin, path, "POST", body, null);
         if (reply.status() < 200 || reply.status() >= 300 || !reply.json() || businessFailure(reply.body())) {
             throw new ApiException(422, "TARGET_LOGIN_REJECTED", "目标登录失败（HTTP " + reply.status() + "），请核对账号、凭据模式及登录格式");
         }
@@ -79,11 +81,32 @@ public class TargetApiClient implements AutoCloseable {
         return reply;
     }
     private Reply exchange(URI origin, String path, String method, String body, String token) throws InterruptedException {
+        return exchange(origin, path, method, body, token, "application/json");
+    }
+    private static String form(Map<String, String> values) {
+        var parts = new StringJoiner("&");
+        values.forEach((k, v) -> parts.add(TargetAddressPolicy.encode(k) + "=" + TargetAddressPolicy.encode(v)));
+        return parts.toString();
+    }
+    JsonNode stationRequest(URI origin, String token, String method, String path, Map<String,String> values) throws InterruptedException {
+        String encoded = form(values);
+        boolean post = method.equals("POST");
+        Reply reply = exchange(origin, path + (!post && !encoded.isEmpty() ? "?" + encoded : ""), method,
+                post ? encoded : null, token, "application/x-www-form-urlencoded");
+        if (reply.status() == 401 || reply.status() == 403 || authCode(reply.body())) throw new AuthException(reply.status());
+        if (reply.status() < 200 || reply.status() >= 300 || !reply.json() || businessFailure(reply.body()))
+            throw new ApiException(422, "STATION_REQUEST_FAILED", path + " 请求失败（HTTP " + reply.status() + "）");
+        if (!method.equals("GET") && !businessSuccess(reply.body()))
+            throw new ApiException(422, "STATION_WRITE_UNKNOWN", "站端未明确确认操作，请重新读取");
+        return reply.body();
+    }
+    private Reply exchange(URI origin, String path, String method, String body, String token, String contentType) throws InterruptedException {
         if (!path.startsWith("/") || path.startsWith("//") || path.contains("\r") || path.contains("\n")) throw new IllegalArgumentException("非法内部 endpoint");
         HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(origin.toString() + path)).timeout(Duration.ofSeconds(timeoutSeconds))
                 .header("Accept", "application/json");
         if (token != null) request.header("Authorization", "Bearer " + token).header("token", token);
-        if (method.equals("POST")) request.header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(body));
+        if (method.equals("POST")) request.header("Content-Type", contentType).POST(HttpRequest.BodyPublishers.ofString(body));
+        else if (method.equals("DELETE")) request.DELETE();
         else request.GET();
         var pending = http.sendAsync(request.build(), response -> new LimitedBody(maxBytes));
         try {
@@ -149,13 +172,20 @@ public class TargetApiClient implements AutoCloseable {
                 && !body.path("success").asBoolean() && body.path("msg").asString().equals("请登录系统再操作！");
     }
     public static String encrypt(String value) {
+        return credential(value, Cipher.ENCRYPT_MODE);
+    }
+    static String decrypt(String value) {
+        return value.isEmpty() ? "" : credential(value, Cipher.DECRYPT_MODE);
+    }
+    private static String credential(String value, int mode) {
         try {
             // 上游旧协议的公开固定参数，仅为兼容，不能保护HTTP链路。
             Cipher cipher = Cipher.getInstance("AES/CBC/PKCS5Padding");
-            cipher.init(Cipher.ENCRYPT_MODE, new SecretKeySpec("32DGoR8HdfIiw1judwJHY&^%1_aFSSJw".getBytes(StandardCharsets.UTF_8), "AES"),
+            cipher.init(mode, new SecretKeySpec("32DGoR8HdfIiw1judwJHY&^%1_aFSSJw".getBytes(StandardCharsets.UTF_8), "AES"),
                     new IvParameterSpec("32DGoR8HdfIiw1ju".getBytes(StandardCharsets.UTF_8)));
+            if (mode == Cipher.DECRYPT_MODE) return new String(cipher.doFinal(Base64.getDecoder().decode(value)), StandardCharsets.UTF_8);
             return Base64.getEncoder().encodeToString(cipher.doFinal(value.getBytes(StandardCharsets.UTF_8)));
-        } catch (GeneralSecurityException impossible) { throw new IllegalStateException("本机AES不可用"); }
+        } catch (GeneralSecurityException | IllegalArgumentException failure) { throw new ApiException(422, "STATION_CREDENTIAL_FORMAT", "凭据格式不匹配"); }
     }
     private static String field(String value, int limit, boolean required) {
         if (value == null || value.length() > limit || (required && value.isBlank())

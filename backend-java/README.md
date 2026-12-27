@@ -915,3 +915,10 @@ HTTP In挂在 `/http`，需独立 `X-ToolHelper-Flow-Key`。自建TCP/UDP/WebSoc
 参照原 ToolHelper 的14项策略，开放激活校验、自动更新、安全审计、LVM监控和会话自启动选择。更新项补齐 `kylin-source-update-timer.service`。会话项沿用原项目固定程序、20个XDG入口、3个DBus入口及12组进程模式，`.desktop`/DBus `.service` 重命名为 `.disabled`，不以移除执行位替代入口禁用。扫描同时检查入口、程序权限与残留进程。原文件和.disabled文件都纳入原状态备份及恢复，二者同时存在时拒绝覆盖；缺失文件跳过，进程探测/终止错误及后置校验失败不报成功。保持原有确认、冲突检查和首次部署前状态恢复；恢复不能重建进程内存，重新登录后生效。停止激活校验不等于改变实际许可状态；更新停用后需手动维护补丁，审计停用失去追踪，使用LVM的系统应保留监控。
 
 本轮验证：Java Kylin定向回归35项全部通过（含真实Bash临时文件重命名、原有.disabled保留/冲突、进程错误中止与SSH/SFTP夹具），前端146项通过，生产构建通过。未连接真实目标、未停止目标服务或进程。Windows SSH夹具关闭时仍出现既有异步线程退出日志，测试断言及退出成功。重启Java后端并刷新页面后，新能力目录生效。
+
+
+### 站端参数接口
+
+`GET /api/v1/api-validation/station/{module}?connectionId=…` 按已登录目标读取，`POST` 同路径接收 `connectionId/action/id/values/original/confirmed`，校验原值后提交并回读。`module` 取 station、gateways、equipment、io、settings；后端决定站端路径。MQTT 密码和复位验证码仅返回是否设置。站端账号密码复核使用表单登录，凭据不进入日志。业务接口响应中的 `verified` 表示本轮回读是否一致。
+
+现场部署的当前位置列表和位置树返回 HTTP 500；站点资料使用 122/123 编辑当前站点，设备位置选择保留既有位置并提供当前站点。采集任务从实际 Quartz 任务列表按采集任务类识别；目标版本无法唯一定位时显示错误。设备硬件寄存器下发和软件维护另有独立流程。

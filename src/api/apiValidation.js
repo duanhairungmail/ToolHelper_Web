@@ -55,6 +55,8 @@ export function createApiValidationApi(transport = request, binaryTransport = (.
     }
   }
   return {
+    station: (connectionId, module, signal) => call(`/station/${module}?${new URLSearchParams({ connectionId })}`, 'GET', undefined, signal),
+    changeStation: (module, body, signal) => call(`/station/${module}`, 'POST', body, signal),
     state: signal => call('/session', 'GET', undefined, signal),
     endpoints: signal => call('/endpoints', 'GET', undefined, signal),
     login: (body, signal) => call('/login', 'POST', body, signal),

@@ -3,6 +3,7 @@ package com.toolhelper.controller;
 import com.toolhelper.config.LocalRequestFilter;
 import com.toolhelper.service.ApiValidationService;
 import com.toolhelper.validation.LegacyApiCatalog;
+import com.toolhelper.validation.StationParameters;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.Map;
 import org.springframework.http.*;
@@ -18,6 +19,14 @@ public class ApiValidationController {
     @GetMapping("/endpoints") public Object endpoints(HttpServletRequest request) { return response(request, LegacyApiCatalog.ALL); }
     @PostMapping("/login") public Object login(@RequestBody LoginRequest body, HttpServletRequest request) throws InterruptedException { return response(request, service.login(body)); }
     @PostMapping("/logout") public Object logout(@RequestBody ConnectionRequest body, HttpServletRequest request) { return response(request, service.logout(body.connectionId())); }
+    @GetMapping("/station/{module}")
+    public Object station(@PathVariable String module, @RequestParam String connectionId, HttpServletRequest request) throws InterruptedException {
+        return response(request, service.station(connectionId, module, null));
+    }
+    @PostMapping("/station/{module}")
+    public Object change(@PathVariable String module, @RequestBody StationParameters.Change change, HttpServletRequest request) throws InterruptedException {
+        return response(request, service.station(change.connectionId(), module, change));
+    }
     @PostMapping("/verify") public Object verify(@RequestBody RunRequest body, HttpServletRequest request) { return ResponseEntity.accepted().body(response(request, service.verify(body))); }
     @PostMapping("/device-ids") public Object devices(@RequestBody ConnectionRequest body, HttpServletRequest request) { return ResponseEntity.accepted().body(response(request, service.query(body.connectionId(), false))); }
     @PostMapping("/mqtt-topics") public Object topics(@RequestBody ConnectionRequest body, HttpServletRequest request) { return ResponseEntity.accepted().body(response(request, service.query(body.connectionId(), true))); }

@@ -3,6 +3,7 @@ import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import Icon from './ApiValidationIcon.vue'
 import DetailInfo from './ApiValidationDetail.vue'
 import LogList from './ApiValidationLogs.vue'
+import StationParameters from './StationParameters.vue'
 import { useLogDrawer } from '@/composables/useLogDrawer'
 import { useApiValidation } from '@/composables/useApiValidation'
 import { operations, validationSummary } from '@/utils/apiValidationResults'
@@ -16,7 +17,17 @@ const tabs = {
   devices: { label: '设备 ID', icon: 'server', placeholder: '搜索设备名称、地址或 ID',
     fields: { name: '设备名称', address: '通信地址', id: '设备 ID' } },
   topics: { label: 'MQTT 主题', icon: 'flow', placeholder: '搜索网关或主题',
-    fields: { gateName: '网关名称', downTopic: '下行主题（订阅）', upTopic: '上行主题（发布）' } }
+    fields: { gateName: '网关名称', downTopic: '下行主题（订阅）', upTopic: '上行主题（发布）' } },
+  station: { label: '站点信息管理', icon: 'grid', stationTab: true },
+  gateways: { label: '网关管理', icon: 'flow', stationTab: true },
+  equipment: { label: '设备管理', icon: 'server', stationTab: true },
+  io: { label: '报警信号与I/O', icon: 'pulse', stationTab: true },
+  settings: { label: '系统设置', icon: 'grid', stationTab: true }
+}
+const stationPanel = ref(null)
+const isStationTab = computed(() => tabs[tab.value].stationTab === true)
+function selectTab(key) {
+  if (key !== tab.value && (!isStationTab.value || stationPanel.value?.discardDraft())) tab.value = key
 }
 const titles = { connect: '连接设置', verify: '选择验证接口', auto: '自动检测', export: '导出当前表格', logs: '运行日志', detail: '接口详情' }
 const readOnly = computed(() => endpoints.value.filter(item => !item.sideEffect))
@@ -183,11 +194,13 @@ onUnmounted(() => clearTimeout(feedbackTimer))
     <div class="content-grid">
       <section class="results sheet">
         <div class="tabbar line">
-          <button v-for="(item,key) in tabs" :key="key" :aria-pressed="tab === key" @click="tab=key">
-            <Icon :name="item.icon"/>{{ item.label }}<small>{{ snapshot?.[key]?.length || 0 }}</small>
+          <button v-for="(item,key) in tabs" :key="key" :aria-pressed="tab === key" @click="selectTab(key)">
+            <Icon :name="item.icon"/>{{ item.label }}<small v-if="!item.stationTab">{{ snapshot?.[key]?.length || 0 }}</small>
           </button>
-          <button class="export push" :disabled="!canExport" @click="dialog='export'"><Icon name="export"/>导出</button>
+          <button v-if="!isStationTab" class="export push" :disabled="!canExport" @click="dialog='export'"><Icon name="export"/>导出</button>
         </div>
+        <StationParameters v-if="isStationTab" :key="snapshot?.connectionId" ref="stationPanel" :active="tab" :connection-id="connected ? snapshot?.connectionId : null" :target="snapshot?.target" :busy="busy || !available" @login="dialog='connect'"/>
+        <template v-if="!isStationTab">
         <div class="tools line">
           <label class="search"><Icon name="search"/><input v-model="search" type="search" aria-label="搜索当前表格" :placeholder="tabs[tab].placeholder"></label>
           <select v-if="tab === 'results'" v-model="filter" aria-label="筛选结果">
@@ -233,6 +246,7 @@ onUnmounted(() => clearTimeout(feedbackTimer))
           </template>
           <span v-else-if="visible.length" class="push">{{ tab === 'results' ? '点击行查看接口详情' : '点击图标复制内容' }}</span>
         </footer>
+        </template>
       </section>
       <aside>
         <section ref="inspector" class="sheet inspector" v-if="tab === 'results'">
@@ -272,7 +286,7 @@ onUnmounted(() => clearTimeout(feedbackTimer))
                 <label><span>用户名</span><input v-model="form.username" required maxlength="256" autocomplete="off"></label>
                 <label><span>密码</span><input v-model="form.password" type="password" :required="!connected" maxlength="2048" autocomplete="new-password"></label>
                 <label><span>凭据模式</span><select v-model="form.credentialMode"><option value="AES_CBC">AES-256-CBC（旧协议兼容）</option><option value="PLAIN">明文凭据</option></select></label>
-                <label><span>登录格式</span><select v-model="form.loginFormat"><option value="LEGACY_QUERY">旧版查询参数</option><option value="JSON">POST JSON</option></select></label>
+                <label><span>登录格式</span><select v-model="form.loginFormat"><option value="FORM">站端表单</option><option value="LEGACY_QUERY">旧版查询参数</option><option value="JSON">POST JSON</option></select></label>
               </div>
               <p v-if="form.scheme === 'http'" class="validation-warning"><label><input v-model="form.allowInsecureHttp" type="checkbox" required> 我确认仅在可信网络使用 HTTP。AES 固定密钥不能保护链路中的凭据或 Token。</label></p>
               <p class="subdued">提交后立即清空密码，不保存用于续登。旧版查询格式可能被目标访问日志记录，不会失败后自动切换格式。</p>

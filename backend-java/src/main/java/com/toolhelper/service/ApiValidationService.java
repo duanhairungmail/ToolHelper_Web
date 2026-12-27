@@ -71,6 +71,18 @@ public class ApiValidationService {
         value.put("auto", autoState()); value.put("singleTarget", true);
         return value;
     }
+    public synchronized Object station(String expected, String module, StationParameters.Change change) throws InterruptedException {
+        requireConnection(expected);
+        requireIdle();
+        try {
+            var parameters = new StationParameters(client, origin, token);
+            return change == null ? parameters.read(module) : parameters.change(module, change);
+        } catch (TargetApiClient.AuthException expired) {
+            token = null;
+            stopSchedule("站端登录失效或权限不足，请重新登录");
+            throw expired;
+        }
+    }
     public synchronized Map<String, Object> verify(RunRequest request) {
         requireConnection(request.connectionId()); requireIdle();
         var selected = LegacyApiCatalog.select(request.endpointIds(), false, Boolean.TRUE.equals(request.confirmedSideEffects()));
