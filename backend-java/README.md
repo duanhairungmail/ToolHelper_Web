@@ -56,6 +56,8 @@ java -jar backend-java/target/toolhelper-local-service-0.1.0.jar
 
 ## 极早期协议模拟（MQTT / Modbus RTU）
 
+极早期、电表和 I/O 模拟共用 MQTT 客户端。Broker 解析为私网、回环、链路本地或 IPv6 ULA 地址时，MQTT 套接字直连。其他地址沿用 JVM 默认代理行为。此设置仅作用于 MQTT 连接。
+
 入口 `/tools/early-modbus-mqtt`，接口 `/api/v1/mqtt-modbus`。Java 21 服务使用已批准的 Eclipse Paho 1.2.5，支持 MQTT 3.1.1 的 `mqtt://` / `tcp://` 连接，首版不支持 TLS 或 WebSocket。第三方声明见 `src/main/resources/META-INF/NOTICE-Paho.txt`。
 
 1. 添加网关和设备，指定唯一绑定、从站地址、Broker；可填写 Client ID、用户名、密码与自定义上下行主题。主题留空按 `firetopic/{gatewayId}/down` 和 `/up` 派生，Client ID 留空随机生成。

@@ -25,6 +25,7 @@ public class MqttClientAdapter implements AutoCloseable {
     public synchronized void connect(Gateway g, String username, String password) throws MqttException {
         if (closed.get()) throw new MqttException(MqttException.REASON_CODE_CLIENT_CLOSED);
         MqttConnectOptions options = new MqttConnectOptions();
+        options.setSocketFactory(MqttSocketFactory.forBroker(g.brokerUrl()));
         options.setMqttVersion(MqttConnectOptions.MQTT_VERSION_3_1_1);
         options.setCleanSession(true); options.setAutomaticReconnect(false);
         options.setConnectionTimeout(5); options.setKeepAliveInterval(20); options.setMaxInflight(10);
